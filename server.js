@@ -46,6 +46,21 @@ const server = http.createServer((req, res) => {
   // Normalize URL and remove query strings
   const safeUrl = req.url.split('?')[0];
 
+  // Health Check Endpoint (useful for Render wakeups & connection checks)
+  if (safeUrl === '/health' || safeUrl === '/api/status') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store'
+    });
+    res.end(JSON.stringify({
+      ok: true,
+      playersOnline: activePlayers.size,
+      uptime: Math.round(process.uptime())
+    }));
+    return;
+  }
+
   // API Endpoint: Check Hero Name Uniqueness in Real-Time
   if (safeUrl === '/api/check-name') {
     const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -59,7 +74,8 @@ const server = http.createServer((req, res) => {
     }
     res.writeHead(200, {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*'
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store'
     });
     res.end(JSON.stringify({ available: !isTaken, name: nameToCheck }));
     return;
@@ -80,10 +96,14 @@ const server = http.createServer((req, res) => {
         res.end('500 Server Error: ' + err.code);
       }
     } else {
-      res.writeHead(200, {
+      const headers = {
         'Content-Type': contentType,
         'Access-Control-Allow-Origin': '*'
-      });
+      };
+      if (ext === '.html') {
+        headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      }
+      res.writeHead(200, headers);
       res.end(content);
     }
   });
@@ -453,16 +473,18 @@ const simInterval = setInterval(() => {
   }
 }, 100);
 
-function broadcast(msg, excludeWs = null) {
+function broadcast(msg, excludeWs = null, joinedOnly = true) {
   const str = typeof msg === 'string' ? msg : JSON.stringify(msg);
   wss.clients.forEach(client => {
-    if (client !== excludeWs && client.readyState === WebSocket.OPEN) {
+    if (client === excludeWs || client.readyState !== WebSocket.OPEN) return;
+    if (joinedOnly && !activePlayers.has(client)) return;
+    try {
       client.send(str);
-    }
+    } catch (e) {}
   });
 }
 
-// Heartbeat Ping-Pong to prune truly dead sockets without disconnecting active mobile phones
+// Heartbeat Ping-Pong to prune truly dead sockets without disconnecting backgrounded tabs
 function heartbeat() {
   this.isAlive = true;
   this.lastActive = Date.now();
@@ -471,15 +493,16 @@ function heartbeat() {
 const pingInterval = setInterval(() => {
   const now = Date.now();
   wss.clients.forEach((ws) => {
-    // Only evict if client hasn't sent any message or pong for over 45 seconds
-    if (ws.lastActive && (now - ws.lastActive > 45000)) {
+    // Only evict if client hasn't sent any message, ping, or pong for over 95 seconds
+    if (ws.lastActive && (now - ws.lastActive > 95000)) {
       const p = activePlayers.get(ws);
       if (p) {
         console.log(`[Ghost Prune] Disconnecting inactive connection for ${p.name} (${p.id})`);
         activePlayers.delete(ws);
         broadcast({
           type: 'player_left',
-          id: p.id
+          id: p.id,
+          playersOnline: activePlayers.size
         });
         broadcast({
           type: 'chat',
@@ -489,13 +512,14 @@ const pingInterval = setInterval(() => {
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         });
       }
-      return ws.terminate();
+      try { ws.terminate(); } catch (e) {}
+      return;
     }
 
     try {
       ws.ping();
     } catch (e) {
-      ws.terminate();
+      try { ws.terminate(); } catch (err) {}
     }
   });
 }, 25000); // Check every 25 seconds
@@ -509,6 +533,9 @@ wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.lastActive = Date.now();
   ws.on('pong', heartbeat);
+  ws.on('error', (err) => {
+    console.warn('[WS Socket Error]:', err ? err.message : 'unknown');
+  });
 
   const playerId = 'hero_' + (nextId++);
 
@@ -518,24 +545,38 @@ wss.on('connection', (ws) => {
     try {
       const data = JSON.parse(raw);
 
+      if (data.type === 'ping') {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: 'pong',
+            playersOnline: activePlayers.size,
+            ts: Date.now()
+          }));
+        }
+        return;
+      }
+
       if (data.type === 'join') {
         const name = (data.name || 'Hero').slice(0, 15).trim() || 'Hero';
         const classId = data.classId || 'human';
+        const sessionToken = data.sessionToken ? String(data.sessionToken).slice(0, 64) : '';
 
-        // 1. Unique Hero Name & Duplicate Prevention:
+        // 1. Unique Hero Name & Duplicate Prevention (allow seamless reconnect for same sessionToken!):
         let isTaken = false;
         for (const [existingWs, existingP] of activePlayers.entries()) {
           if (existingWs !== ws && existingP.name.toLowerCase() === name.toLowerCase()) {
-            if (existingWs.readyState === WebSocket.OPEN) {
+            const sameSession = sessionToken && existingP.sessionToken && (existingP.sessionToken === sessionToken);
+            if (existingWs.readyState === WebSocket.OPEN && !sameSession) {
               isTaken = true;
               break;
             } else {
-              // Stale/closed session, prune cleanly
+              // Same player reconnecting (half-open previous socket) or closed stale session: prune cleanly
               activePlayers.delete(existingWs);
               broadcast({
                 type: 'player_left',
-                id: existingP.id
-              });
+                id: existingP.id,
+                playersOnline: activePlayers.size
+              }, ws);
               try { existingWs.terminate(); } catch (e) {}
             }
           }
@@ -569,6 +610,7 @@ wss.on('connection', (ws) => {
 
         const playerData = {
           id: playerId,
+          sessionToken,
           name,
           classId,
           x: data.x !== undefined ? data.x : 0,
@@ -589,12 +631,16 @@ wss.on('connection', (ws) => {
         // Send initialization packet with existing active players, world time, monsters & siege state
         const others = [];
         activePlayers.forEach((p, otherWs) => {
-          if (otherWs !== ws && otherWs.readyState === WebSocket.OPEN) others.push(p);
+          if (otherWs !== ws && otherWs.readyState === WebSocket.OPEN) {
+            const { sessionToken: _hidden, ...publicPlayer } = p;
+            others.push(publicPlayer);
+          }
         });
 
         ws.send(JSON.stringify({
           type: 'init',
           id: playerId,
+          playersOnline: activePlayers.size,
           profile,
           existingPlayers: others,
           monsters: globalMonsters,
@@ -609,9 +655,11 @@ wss.on('connection', (ws) => {
         }));
 
         // Broadcast new player arrival to everyone else
+        const { sessionToken: _omit, ...publicJoined } = playerData;
         broadcast({
           type: 'player_joined',
-          player: playerData
+          player: publicJoined,
+          playersOnline: activePlayers.size
         }, ws);
 
         // System server announcement in chat
@@ -819,7 +867,8 @@ wss.on('connection', (ws) => {
       activePlayers.delete(ws);
       broadcast({
         type: 'player_left',
-        id: p.id
+        id: p.id,
+        playersOnline: activePlayers.size
       });
       broadcast({
         type: 'chat',

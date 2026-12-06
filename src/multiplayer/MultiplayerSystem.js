@@ -855,9 +855,28 @@ class MultiplayerSystem {
 
     this.ws = null;
     this.isConnected = false;
+    this.serverSimActive = false;
     this.myId = null;
     this.playerName = 'Hero';
     this.classId = 'human';
+    this.playersOnline = 1;
+    this.reconnectAttempts = 0;
+    this.reconnectTimer = null;
+    this.syncInterval = null;
+    this.keepaliveInterval = null;
+    this.hasLoggedDisconnect = false;
+    this.nameTakenRejected = false;
+
+    try {
+      let tok = sessionStorage.getItem('isekai_ws_session');
+      if (!tok) {
+        tok = 'sess_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+        sessionStorage.setItem('isekai_ws_session', tok);
+      }
+      this.sessionToken = tok;
+    } catch (e) {
+      this.sessionToken = 'sess_' + Math.random().toString(36).slice(2);
+    }
 
     this.remotePlayers = new Map(); // id -> RemotePlayer
 
@@ -867,10 +886,12 @@ class MultiplayerSystem {
   }
 
   bindWindowEvents() {
-    // When switching tabs or focusing window, send instant sync packet
+    // When switching tabs or focusing window, send instant sync or reconnect if needed
     const sendInstantSync = () => {
       if (this.isConnected && this.ws && this.ws.readyState === WebSocket.OPEN && this.playerController) {
         this.transmitPlayerState();
+      } else if (!this.isConnected && !this.nameTakenRejected && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) {
+        this.connect(this.playerName, this.classId);
       }
     };
 
@@ -881,6 +902,10 @@ class MultiplayerSystem {
 
     // Cleanly close connection on actual window unload
     window.addEventListener('beforeunload', () => {
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
         this.ws.close();
       }
@@ -891,26 +916,68 @@ class MultiplayerSystem {
     this.playerName = heroName || 'Hero';
     this.classId = classId || 'human';
 
+    if (location.protocol === 'file:') {
+      this.updateConnectionPill(false, 'Local File Mode');
+      this.addChatMessage({
+        sender: 'SYSTEM',
+        classId: 'system',
+        text: 'Open http://localhost:3000 or the live Render URL (not file://) to connect to Multiplayer!'
+      });
+      return;
+    }
+
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.syncInterval) {
+      clearInterval(this.syncInterval);
+      this.syncInterval = null;
+    }
+    if (this.keepaliveInterval) {
+      clearInterval(this.keepaliveInterval);
+      this.keepaliveInterval = null;
+    }
+
+    // Detach any old WebSocket safely so stale sockets never trigger duplicate reconnect loops
+    if (this.ws) {
+      const oldWs = this.ws;
+      this.ws = null;
+      oldWs.onopen = null;
+      oldWs.onmessage = null;
+      oldWs.onclose = null;
+      oldWs.onerror = null;
+      try { oldWs.close(); } catch (e) {}
+    }
+
     // Clean up existing remote player avatars before starting new connection
     this.remotePlayers.forEach(r => r.destroy());
     this.remotePlayers.clear();
 
+    this.nameTakenRejected = false;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${location.host}`;
 
     try {
-      this.ws = new WebSocket(wsUrl);
+      const socket = new WebSocket(wsUrl);
+      this.ws = socket;
 
-      this.ws.onopen = () => {
+      socket.onopen = () => {
+        if (this.ws !== socket) return;
+        const wasReconnect = this.hasLoggedDisconnect || this.reconnectAttempts > 0;
+        this.reconnectAttempts = 0;
+        this.hasLoggedDisconnect = false;
         this.isConnected = true;
         this.updateConnectionPill(true);
         this.addChatMessage({
           sender: 'SYSTEM',
           classId: 'system',
-          text: `Connected to Aetheria Online Realm! Logged in as [${this.playerName}].`
+          text: wasReconnect
+            ? `🟢 Reconnected to Aetheria Online Realm as [${this.playerName}]!`
+            : `Connected to Aetheria Online Realm! Logged in as [${this.playerName}].`
         });
 
-        // Send Join Packet with current state
+        // Send Join Packet with current state & per-tab sessionToken for seamless reconnects
         const pos = this.playerController ? this.playerController.position : { x: 0, y: 0.05, z: 7.5 };
         const rotY = this.playerController ? this.playerController.rotationY : Math.PI;
         const isRiding = this.playerController ? !!this.playerController.isRidingMount : false;
@@ -922,8 +989,9 @@ class MultiplayerSystem {
           cape: inv.equipped.cape ? inv.equipped.cape.id : null,
           ring: inv.equipped.ring ? inv.equipped.ring.id : null
         } : {};
-        this.ws.send(JSON.stringify({
+        socket.send(JSON.stringify({
           type: 'join',
+          sessionToken: this.sessionToken,
           name: this.playerName,
           classId: this.classId,
           x: Number(pos.x.toFixed(2)),
@@ -939,9 +1007,11 @@ class MultiplayerSystem {
         }));
 
         this.startSyncLoop();
+        this.startKeepalive();
       };
 
-      this.ws.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (this.ws !== socket) return;
         try {
           const msg = JSON.parse(event.data);
           this.handlePacket(msg);
@@ -950,24 +1020,61 @@ class MultiplayerSystem {
         }
       };
 
-      this.ws.onclose = () => {
+      socket.onclose = () => {
+        if (this.ws !== socket) return;
         this.isConnected = false;
         this.serverSimActive = false;
-        this.updateConnectionPill(false);
-        this.addChatMessage({
-          sender: 'SYSTEM',
-          classId: 'system',
-          text: 'Disconnected from multiplayer server. Reconnecting in 3s...'
-        });
-        setTimeout(() => this.connect(this.playerName, this.classId), 3000);
+        if (this.syncInterval) {
+          clearInterval(this.syncInterval);
+          this.syncInterval = null;
+        }
+        if (this.keepaliveInterval) {
+          clearInterval(this.keepaliveInterval);
+          this.keepaliveInterval = null;
+        }
+
+        if (this.nameTakenRejected) {
+          this.updateConnectionPill(false, 'Name In Use');
+          return;
+        }
+
+        this.reconnectAttempts++;
+        const delayMs = Math.min(6000, 2500 + (this.reconnectAttempts - 1) * 1000);
+        this.updateConnectionPill(false, `Reconnecting (${this.reconnectAttempts})`);
+
+        if (!this.hasLoggedDisconnect) {
+          this.hasLoggedDisconnect = true;
+          this.addChatMessage({
+            sender: 'SYSTEM',
+            classId: 'system',
+            text: `Disconnected from multiplayer server. Auto-reconnecting (waking server if asleep)...`
+          });
+        }
+
+        this.reconnectTimer = setTimeout(() => {
+          this.reconnectTimer = null;
+          this.connect(this.playerName, this.classId);
+        }, delayMs);
       };
 
-      this.ws.onerror = (err) => {
+      socket.onerror = (err) => {
+        if (this.ws !== socket) return;
         console.warn('WebSocket status:', err);
       };
     } catch (e) {
       console.warn('Could not connect to WebSocket:', e);
     }
+  }
+
+  startKeepalive() {
+    if (this.keepaliveInterval) clearInterval(this.keepaliveInterval);
+    this.keepaliveInterval = setInterval(() => {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        try {
+          this.ws.send(JSON.stringify({ type: 'ping' }));
+        } catch (e) {}
+      }
+    }, 15000);
   }
 
   sendPlayerAction(action, data = {}) {
@@ -1059,9 +1166,21 @@ class MultiplayerSystem {
   }
 
   handlePacket(msg) {
+    if (msg.type === 'pong') {
+      if (typeof msg.playersOnline === 'number') {
+        this.playersOnline = msg.playersOnline;
+        this.updateConnectionPill(true);
+      }
+      return;
+    }
+
     if (msg.type === 'init') {
       this.myId = msg.id;
       this.serverSimActive = true;
+      if (typeof msg.playersOnline === 'number') {
+        this.playersOnline = msg.playersOnline;
+        this.updateConnectionPill(true);
+      }
 
       // Sync World Clock & Weather immediately
       if (msg.worldTime && window.gameEnvironment && window.gameEnvironment.syncFromServer) {
@@ -1109,6 +1228,10 @@ class MultiplayerSystem {
     }
 
     else if (msg.type === 'player_joined') {
+      if (typeof msg.playersOnline === 'number') {
+        this.playersOnline = msg.playersOnline;
+        this.updateConnectionPill(true);
+      }
       const pData = msg.player;
       const isMe = pData && (pData.id === this.myId);
       if (pData && !isMe && !this.remotePlayers.has(pData.id)) {
@@ -1149,10 +1272,14 @@ class MultiplayerSystem {
     }
 
     else if (msg.type === 'name_taken') {
+      this.nameTakenRejected = true;
       if (window.gameHUD) {
         window.gameHUD.showSimpleToast(`⚠️ "${msg.name}" is already online!`);
       }
       alert(`⚠️ PANGALAN TAKEN: Ang Hero Name "${msg.name}" ay kasalukuyang online na sa server!\nPumili ng ibang natatanging pangalan.`);
+      if (this.ws) {
+        try { this.ws.close(); } catch (e) {}
+      }
     }
 
     else if (msg.type === 'monster_damaged') {
@@ -1238,6 +1365,10 @@ class MultiplayerSystem {
     }
 
     else if (msg.type === 'player_left') {
+      if (typeof msg.playersOnline === 'number') {
+        this.playersOnline = msg.playersOnline;
+        this.updateConnectionPill(this.isConnected);
+      }
       const remote = this.remotePlayers.get(msg.id);
       if (remote) {
         remote.destroy();
@@ -1377,7 +1508,7 @@ class MultiplayerSystem {
         }
       </style>
       <div id="chat-header">
-        <span><span id="chat-status-dot"></span>AETHERIA WORLD CHAT</span>
+        <span><span id="chat-status-dot"></span>AETHERIA WORLD CHAT <span id="chat-online-count" style="font-size:10px;color:#94a3b8;font-weight:700;"></span></span>
         <button id="chat-close-btn" style="background: none; border: none; color: #94a3b8; font-size: 14px; font-weight: bold; cursor: pointer; padding: 0 6px;">✕</button>
       </div>
       <div id="chat-messages"></div>
@@ -1439,11 +1570,21 @@ class MultiplayerSystem {
     });
   }
 
-  updateConnectionPill(online) {
+  updateConnectionPill(online, statusLabel = '') {
     const dot = document.getElementById('chat-status-dot');
     if (dot) {
       if (online) dot.classList.add('online');
       else dot.classList.remove('online');
+    }
+    const countEl = document.getElementById('chat-online-count');
+    if (countEl) {
+      if (online) {
+        countEl.textContent = `(${Math.max(1, this.playersOnline || 1)} Online)`;
+        countEl.style.color = '#34d399';
+      } else {
+        countEl.textContent = statusLabel ? `(${statusLabel})` : '(Offline)';
+        countEl.style.color = '#fbbf24';
+      }
     }
   }
 

@@ -526,11 +526,19 @@ class MobileControls {
 
       el.addEventListener('touchstart', press, { passive: false });
       el.addEventListener('touchend', release, { passive: false });
+      el.addEventListener('touchcancel', release, { passive: false });
       el.addEventListener('pointerdown', (e) => {
         if (e.pointerType !== 'touch') press(e);
       });
       el.addEventListener('pointerup', (e) => {
         if (e.pointerType !== 'touch') release(e);
+      });
+      el.addEventListener('pointercancel', release);
+      el.addEventListener('pointerleave', () => {
+        if (el.classList.contains('pressed')) release();
+      });
+      window.addEventListener('blur', () => {
+        if (el.classList.contains('pressed')) release();
       });
       el.addEventListener('click', (e) => {
         if (!el.classList.contains('pressed')) {
