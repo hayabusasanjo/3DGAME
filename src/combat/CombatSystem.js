@@ -23,8 +23,13 @@ class CombatSystem {
     this.questSystem = null;
 
     this.attackPower = 24;
+    this.tempBuffAtk = 0;
     this.isAttacking = false;
     this.attackCooldown = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.cameraShakeTime = 0;
+    this.cameraShakeIntensity = 0;
 
     // Active entities
     this.monsters = [];
@@ -33,6 +38,9 @@ class CombatSystem {
     this.dungeonBoss = null;
     this.openedChests = new Set();
     this.chestMeshes = new Map();
+    this.trainingDummies = [];
+    this.siegeRaiders = new Map();
+    this.telegraphs = [];
     this.projectiles = [];
     this.lootDrops = [];
     this.slashEffects = [];
@@ -40,10 +48,21 @@ class CombatSystem {
 
     this.setupSlashMaterials();
     this.spawnPlainsMonsters();
+    this.spawnTrainingDummies();
     this.hookPlayerAttack();
     this.bindPotionHotbar();
 
     window.combatSystem = this;
+    window.gameCombat = this;
+  }
+
+  getTotalAtk() {
+    return (this.attackPower || 24) + (this.bonusEquipmentAtk || 0) + (this.tempBuffAtk || 0);
+  }
+
+  triggerScreenShake(intensity = 0.22, duration = 0.22) {
+    this.cameraShakeIntensity = Math.max(this.cameraShakeIntensity, intensity);
+    this.cameraShakeTime = Math.max(this.cameraShakeTime, duration);
   }
 
   getMonsterById(id) {
@@ -162,6 +181,65 @@ class CombatSystem {
 
   registerChestVisual(chestId, rootGroup) {
     this.chestMeshes.set(chestId, rootGroup);
+    if (this.openedChests.has(chestId)) {
+      this.markChestOpenedVisual(chestId);
+    }
+  }
+
+  markChestOpenedVisual(chestId) {
+    const chestObj = this.chestMeshes.get(chestId);
+    if (chestObj) {
+      const beacon = chestObj.getObjectByName('chest_beacon');
+      if (beacon) beacon.visible = false;
+      const lid = chestObj.getObjectByName('chest_lid');
+      if (lid) lid.rotation.x = -0.85;
+    }
+  }
+
+  spawnTrainingDummies() {
+    const list = (window.WorldMapConfig && window.WorldMapConfig.TRAINING_DUMMIES) ? window.WorldMapConfig.TRAINING_DUMMIES : [];
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+    const strawMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.9 });
+    const targetMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 });
+
+    list.forEach(cfg => {
+      const g = new THREE.Group();
+      const gy = window.WorldMapConfig ? window.WorldMapConfig.getHeightAt(cfg.x, cfg.z) : 0.05;
+      g.position.set(cfg.x, gy, cfg.z);
+      g.rotation.y = cfg.rotY || 0;
+
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.9, 8), woodMat);
+      post.position.y = 0.95;
+      post.castShadow = true;
+      g.add(post);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.85, 10), strawMat);
+      torso.position.y = 1.25;
+      torso.castShadow = true;
+      g.add(torso);
+
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.35, 6), woodMat);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.y = 1.45;
+      g.add(arm);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), strawMat);
+      head.position.y = 1.85;
+      g.add(head);
+
+      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.16, 12), targetMat);
+      badge.position.set(0, 1.28, 0.30);
+      g.add(badge);
+
+      this.scene.add(g);
+      this.trainingDummies.push({
+        id: cfg.id,
+        name: cfg.name,
+        group: g,
+        position: g.position.clone(),
+        wobble: 0
+      });
+    });
   }
 
   getNearbyChest(playerPos) {
@@ -181,8 +259,16 @@ class CombatSystem {
 
   openChest(chestCfg) {
     if (!chestCfg || this.openedChests.has(chestCfg.id)) return false;
-    this.openedChests.add(chestCfg.id);
 
+    // Lock Final Sanctum Reliquary until Ancient Crystal Golem is slain!
+    if (chestCfg.id === 'chest_boss_sanctum' && this.dungeonBoss && !this.dungeonBoss.isDead) {
+      if (window.gameHUD) {
+        window.gameHUD.showSimpleToast('🔒 Vanquish the Ancient Crystal Golem first to unseal the Sovereign Reliquary!');
+      }
+      return false;
+    }
+
+    this.openedChests.add(chestCfg.id);
     this.gold += chestCfg.gold || 0;
     this.potions = (this.potions || 0) + (chestCfg.potions || 0);
 
@@ -190,14 +276,9 @@ class CombatSystem {
       window.gameHUD.inventorySystem.addItem({ ...chestCfg.item, count: 1 });
     }
 
+    this.markChestOpenedVisual(chestCfg.id);
     const chestObj = this.chestMeshes.get(chestCfg.id);
-    if (chestObj) {
-      const beacon = chestObj.getObjectByName('chest_beacon');
-      if (beacon) beacon.visible = false;
-      const lid = chestObj.getObjectByName('chest_lid');
-      if (lid) lid.rotation.x = -0.85;
-      chestObj.scale.multiplyScalar(1.05);
-    }
+    if (chestObj) chestObj.scale.multiplyScalar(1.05);
 
     const pos = new THREE.Vector3(chestCfg.x, window.WorldMapConfig ? window.WorldMapConfig.getHeightAt(chestCfg.x, chestCfg.z) + 1.0 : 1.0, chestCfg.z);
     if (this.damageSystem) {
@@ -210,6 +291,9 @@ class CombatSystem {
       window.gameHUD.triggerZoneBanner(`🧰 ${chestCfg.name.toUpperCase()}`, `+${chestCfg.gold} Gold • +${chestCfg.potions} Potions${bonusTxt}`);
       window.gameHUD.updateStatusUI && window.gameHUD.updateStatusUI();
     }
+    if (window.saveSystem && window.saveSystem.saveGame) {
+      window.saveSystem.saveGame(true);
+    }
     return true;
   }
 
@@ -220,17 +304,29 @@ class CombatSystem {
   upgradeWeapon(targetTier) {
     if (targetTier === 2) {
       const slimeGels = (this.inventory['Azure Slime Gel'] || 0) + (this.inventory['Emerald Slime Gel'] || 0);
-      if (this.gold < 40 || slimeGels < 2) {
-        return { success: false, reason: 'Requires 40 Gold and 2 Slime Gels!' };
+      const shards = (this.inventory['Tribal Cleaver Shard'] || 0) + (this.inventory['Mana Horn Fragment'] || 0);
+      if (this.gold < 40 || (slimeGels < 2 && shards < 2)) {
+        return { success: false, reason: 'Requires 40 Gold and 2 Slime Gels (or 2 Beast/Goblin Shards)!' };
       }
 
       this.gold -= 40;
-      let need = 2;
-      for (let k of ['Azure Slime Gel', 'Emerald Slime Gel']) {
-        if (this.inventory[k] && need > 0) {
-          const take = Math.min(this.inventory[k], need);
-          this.inventory[k] -= take;
-          need -= take;
+      if (slimeGels >= 2) {
+        let need = 2;
+        for (let k of ['Azure Slime Gel', 'Emerald Slime Gel']) {
+          if (this.inventory[k] && need > 0) {
+            const take = Math.min(this.inventory[k], need);
+            this.inventory[k] -= take;
+            need -= take;
+          }
+        }
+      } else {
+        let need = 2;
+        for (let k of ['Tribal Cleaver Shard', 'Mana Horn Fragment']) {
+          if (this.inventory[k] && need > 0) {
+            const take = Math.min(this.inventory[k], need);
+            this.inventory[k] -= take;
+            need -= take;
+          }
         }
       }
 
@@ -241,12 +337,17 @@ class CombatSystem {
       return { success: true, tier: 2, title: 'Tier 2: Enchanted Weapon (+12 ATK)' };
     } else if (targetTier === 3) {
       const crowns = this.inventory['Crown of the Slime King'] || 0;
-      if (this.gold < 100 || crowns < 1) {
-        return { success: false, reason: 'Requires 100 Gold and 1 Crown of the Slime King!' };
+      const warhorns = this.inventory['Warchief Warhorn'] || 0;
+      const golemCore = this.inventory['Core of the Crystal Golem'] || 0;
+      if (this.gold < 100 || (crowns < 1 && warhorns < 1 && golemCore < 1)) {
+        return { success: false, reason: 'Requires 100 Gold and 1 Boss Trophy (King Crown / Warhorn / Golem Core)!' };
       }
 
       this.gold -= 100;
-      this.inventory['Crown of the Slime King']--;
+      if (crowns >= 1) this.inventory['Crown of the Slime King']--;
+      else if (warhorns >= 1) this.inventory['Warchief Warhorn']--;
+      else this.inventory['Core of the Crystal Golem']--;
+
       this.weaponTier = 3;
       this.attackPower += 16;
       if (window.soundFX) {
@@ -259,16 +360,78 @@ class CombatSystem {
     return { success: false, reason: 'No upgrade available.' };
   }
 
+  craftElixir(recipeId) {
+    const invSys = window.gameHUD ? window.gameHUD.inventorySystem : null;
+    if (!invSys) return { success: false, reason: 'Inventory not ready.' };
+
+    if (recipeId === 'elixir_vitality') {
+      const gels = (this.inventory['Azure Slime Gel'] || 0) + (this.inventory['Emerald Slime Gel'] || 0);
+      if (this.gold < 15 || gels < 2) return { success: false, reason: 'Needs 15G + 2 Slime Gels!' };
+      this.gold -= 15;
+      let need = 2;
+      for (const k of ['Azure Slime Gel', 'Emerald Slime Gel']) {
+        if (this.inventory[k] && need > 0) {
+          const take = Math.min(this.inventory[k], need);
+          this.inventory[k] -= take;
+          need -= take;
+        }
+      }
+      invSys.addItem({
+        id: 'elixir_vitality', name: 'Vitality Mana Elixir', type: 'food', icon: '⚗️', rarity: 'rare',
+        healHp: 130, healMp: 45, desc: 'Alchemist brew (+130 HP & +45 MP).'
+      });
+      if (window.soundFX) window.soundFX.playLoot();
+      return { success: true, title: 'Vitality Mana Elixir crafted!' };
+    }
+
+    if (recipeId === 'elixir_crystal') {
+      const horns = this.inventory['Mana Horn Fragment'] || 0;
+      const silk = this.inventory['Crystal Silk'] || 0;
+      if (this.gold < 25 || (horns + silk) < 2) return { success: false, reason: 'Needs 25G + 2 Monster Materials (Horn/Silk)!' };
+      this.gold -= 25;
+      let need = 2;
+      for (const k of ['Mana Horn Fragment', 'Crystal Silk']) {
+        if (this.inventory[k] && need > 0) {
+          const take = Math.min(this.inventory[k], need);
+          this.inventory[k] -= take;
+          need -= take;
+        }
+      }
+      invSys.addItem({
+        id: 'elixir_crystal', name: 'Arcane Sovereign Tonic', type: 'food', icon: '🔮', rarity: 'epic',
+        healHp: 160, healMp: 90, desc: 'Masterwork dungeon elixir (+160 HP & +90 MP).'
+      });
+      if (window.soundFX) window.soundFX.playLevelUp();
+      return { success: true, title: 'Arcane Sovereign Tonic crafted!' };
+    }
+    return { success: false, reason: 'Unknown recipe.' };
+  }
+
   attachWeaponAura(colorHex) {
-    if (this.weaponAura && this.playerController.characterLoader.characterGroup) {
-      this.playerController.characterLoader.characterGroup.remove(this.weaponAura);
+    const group = this.playerController && this.playerController.characterLoader ? this.playerController.characterLoader.characterGroup : null;
+    if (this.weaponAura && group) {
+      group.remove(this.weaponAura);
     }
-    const auraLight = new THREE.PointLight(colorHex, 1.5, 5);
-    auraLight.position.set(0.4, 1.2, 0.4);
-    if (this.playerController.characterLoader.characterGroup) {
-      this.playerController.characterLoader.characterGroup.add(auraLight);
-    }
-    this.weaponAura = auraLight;
+    const auraRig = new THREE.Group();
+    auraRig.position.set(0.45, 1.15, 0.35);
+
+    const auraLight = new THREE.PointLight(colorHex, 1.6, 5.5);
+    auraRig.add(auraLight);
+
+    // Visible floating rune crystal & halo orbit representing enchanted Weapon Tier!
+    const gemMat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 1.6, roughness: 0.1 });
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), gemMat);
+    auraRig.add(crystal);
+
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.02, 6, 16),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    halo.rotation.x = Math.PI / 2;
+    auraRig.add(halo);
+
+    if (group) group.add(auraRig);
+    this.weaponAura = auraRig;
   }
 
   hookPlayerAttack() {
@@ -372,26 +535,81 @@ class CombatSystem {
         }
       }
     });
+
+    this.hitExtrasInArea(pPos.clone().addScaledVector(forward, range * 0.45), range, this.getTotalAtk(), false);
+  }
+
+  hitExtrasInArea(pos, radius, baseDmg, isSkill = false) {
+    // 1. Practice Training Dummies in Town Yard
+    if (this.trainingDummies) {
+      this.trainingDummies.forEach(d => {
+        if (d.position.distanceTo(pos) <= radius + 0.6) {
+          const isCrit = Math.random() < 0.22;
+          const dmg = Math.round(baseDmg * (isCrit ? 1.75 : 1.0));
+          d.wobble = 0.45;
+          this.comboCount = (this.comboCount || 0) + 1;
+          this.comboTimer = 2.6;
+          if (this.damageSystem) {
+            this.damageSystem.spawnNumber(d.position.clone().add(new THREE.Vector3(0, 1.8, 0)), dmg, isCrit ? 'crit' : 'normal');
+            this.damageSystem.spawnHitSparks(d.position.clone().add(new THREE.Vector3(0, 1.2, 0)), isCrit ? 0xfbbf24 : 0x38bdf8);
+          }
+          if (window.soundFX) window.soundFX.playHit(isCrit);
+        }
+      });
+    }
+
+    // 2. Active Siege Raiders at South Gate
+    if (this.siegeRaiders && this.siegeRaiders.size > 0) {
+      this.siegeRaiders.forEach(r => {
+        if (!r.isDead && r.position.distanceTo(pos) <= radius + 0.8) {
+          const isCrit = Math.random() < 0.2;
+          const dmg = Math.round(baseDmg * (isCrit ? 1.8 : 1.0));
+          if (isCrit) this.triggerScreenShake(0.16, 0.14);
+          this.comboCount = (this.comboCount || 0) + 1;
+          this.comboTimer = 2.6;
+          if (this.damageSystem) {
+            this.damageSystem.spawnNumber(r.position.clone().add(new THREE.Vector3(0, 1.3, 0)), dmg, isCrit ? 'crit' : 'normal');
+            this.damageSystem.spawnHitSparks(r.position, 0xef4444);
+          }
+          if (window.soundFX) window.soundFX.playHit(isCrit);
+          if (window.multiplayerSystem && window.multiplayerSystem.sendSiegeDamage) {
+            window.multiplayerSystem.sendSiegeDamage(r.id, dmg, isCrit);
+          }
+        }
+      });
+    }
   }
 
   applyHitToMonster(monster) {
     // 18% Critical Hit Chance
     const isCrit = Math.random() < 0.18;
-    const totalAtk = this.attackPower + (this.bonusEquipmentAtk || 0);
+    const totalAtk = this.getTotalAtk();
     const baseDmg = totalAtk + (Math.random() * 8 - 4);
     const finalDmg = isCrit ? baseDmg * 1.8 : baseDmg;
+
+    this.comboCount = (this.comboCount || 0) + 1;
+    this.comboTimer = 2.6;
+    if (isCrit) this.triggerScreenShake(0.18, 0.16);
 
     monster.takeDamage(finalDmg, isCrit, this.playerController.position);
   }
 
-  // Handle Monster attacking player with defense reduction
+  // Handle Monster attacking player with Dodge i-frame & defense reduction
   damagePlayer(amount, monsterPos) {
+    if (this.playerController && this.playerController.isDodgeInvuln) {
+      if (this.damageSystem) {
+        this.damageSystem.spawnNumber(this.playerController.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 'DODGE!', 'heal');
+      }
+      return;
+    }
+
     const def = this.defensePower || 5;
     const reduction = 100 / (100 + def);
     const effectiveDmg = Math.max(1, Math.round(amount * reduction));
 
     this.hp = Math.max(0, this.hp - effectiveDmg);
     this.damageSystem.spawnNumber(this.playerController.position.clone().add(new THREE.Vector3(0, 1.4, 0)), effectiveDmg, 'player-hurt');
+    this.triggerScreenShake(0.24, 0.22);
 
     if (window.soundFX) window.soundFX.playPlayerHurt();
 
@@ -402,6 +620,92 @@ class CombatSystem {
 
     if (this.hp <= 0) {
       this.respawnPlayer();
+    }
+  }
+
+  spawnBossTelegraph(msg) {
+    const gy = window.WorldMapConfig ? window.WorldMapConfig.getHeightAt(msg.x, msg.z) : (msg.y || 0.06);
+    const outerR = msg.radius || 8.0;
+    const color = msg.kind === 'golem' ? (msg.isEnraged ? 0xef4444 : 0xa855f7) : 0xef4444;
+
+    const ringGeo = new THREE.RingGeometry(outerR - 0.35, outerR, 36);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending });
+    const outerMesh = new THREE.Mesh(ringGeo, ringMat);
+    outerMesh.position.set(msg.x, gy + 0.14, msg.z);
+    this.scene.add(outerMesh);
+
+    const fillGeo = new THREE.CircleGeometry(outerR, 36);
+    fillGeo.rotateX(-Math.PI / 2);
+    const fillMat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.26 });
+    const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+    fillMesh.position.set(msg.x, gy + 0.13, msg.z);
+    fillMesh.scale.set(0.05, 1, 0.05);
+    this.scene.add(fillMesh);
+
+    this.telegraphs.push({
+      outerMesh, ringMat, fillMesh, fillMat,
+      center: new THREE.Vector3(msg.x, gy, msg.z),
+      radius: outerR,
+      damage: msg.damage || 30,
+      age: 0,
+      duration: (msg.delayMs || 1150) / 1000
+    });
+  }
+
+  handleSiegeEvent(msg) {
+    if (msg.type === 'siege_started' && Array.isArray(msg.raiders)) {
+      this.siegeRaiders.forEach(r => { if (r.group && r.group.parent) r.group.parent.remove(r.group); });
+      this.siegeRaiders.clear();
+      msg.raiders.forEach(rd => {
+        const raider = new GoblinScoutMonster(this.scene, this.damageSystem, {
+          id: rd.id, name: rd.name, level: 5, maxHp: rd.maxHp, attackPower: rd.attackPower,
+          spawnPos: new THREE.Vector3(rd.x, rd.y || 0.06, rd.z)
+        });
+        // Remove duplicate auto scene-add? Constructor already added to scene; keep tracking cleanly
+        raider.id = rd.id;
+        raider.attackCooldown = 1.5;
+        this.siegeRaiders.set(rd.id, raider);
+      });
+      if (window.gameHUD) {
+        window.gameHUD.triggerZoneBanner('📯 SOUTH GATE SIEGE!', 'Goblin Raiders are charging! Fight alongside Captain Alden!');
+      }
+      if (window.soundFX) window.soundFX.playWarcry();
+    } else if (msg.type === 'siege_state' && Array.isArray(msg.raiders)) {
+      msg.raiders.forEach(rd => {
+        const r = this.siegeRaiders.get(rd.id);
+        if (r && !r.isDead) {
+          r.targetServerPos = new THREE.Vector3(rd.x, rd.y, rd.z);
+          r.targetServerRotY = rd.rotY;
+          r.hp = rd.hp;
+          r.updateHealthBar();
+        }
+      });
+    } else if (msg.type === 'siege_damaged') {
+      const r = this.siegeRaiders.get(msg.raiderId);
+      if (r) {
+        r.hp = msg.hp;
+        r.updateHealthBar();
+        if (msg.isKilled && !r.isDead) {
+          r.isDead = true;
+          r.group.visible = false;
+          this.damageSystem.spawnHitSparks(r.position, 0x38bdf8);
+        }
+      }
+    } else if (msg.type === 'siege_complete') {
+      this.siegeRaiders.forEach(r => { if (r.group && r.group.parent) r.group.parent.remove(r.group); });
+      this.siegeRaiders.clear();
+      const myId = window.multiplayerSystem ? window.multiplayerSystem.myId : null;
+      const pPos = this.playerController ? this.playerController.position : null;
+      const participated = (Array.isArray(msg.participants) && myId && msg.participants.includes(myId)) ||
+                           (pPos && Math.hypot(pPos.x, pPos.z - 22) < 42);
+      if (participated) {
+        this.gold += msg.goldReward || 120;
+        this.addExp(msg.expReward || 180);
+      }
+      if (window.gameHUD) {
+        window.gameHUD.triggerLevelUpBanner('🏆 SOUTH GATE DEFENDED!', 'Goblin Warband Repelled!', participated ? '+120 Gold • +180 EXP Awarded!' : 'The Capital Plaza stands safe!');
+      }
     }
   }
 
@@ -470,7 +774,7 @@ class CombatSystem {
 
   addExp(amount) {
     this.exp += amount;
-    if (this.exp >= this.expNext) {
+    while (this.exp >= this.expNext) {
       this.levelUp();
     }
   }
@@ -488,6 +792,9 @@ class CombatSystem {
     this.attackPower += 6;
 
     if (window.soundFX) window.soundFX.playLevelUp();
+    if (window.multiplayerSystem && window.multiplayerSystem.isConnected) {
+      window.multiplayerSystem.sendPlayerAction('level_up', { level: this.level });
+    }
 
     // Spawn 3D Ascending Pillar of Light around Player
     this.spawnLevelUpLightPillar();
@@ -525,6 +832,19 @@ class CombatSystem {
     if (this.attackCooldown > 0) {
       this.attackCooldown -= delta;
     }
+    if (this.comboTimer > 0) {
+      this.comboTimer -= delta;
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
+    if (this.weaponAura) {
+      this.weaponAura.rotation.y += delta * 2.6;
+    }
+    if (this.cameraShakeTime > 0 && this.playerController) {
+      this.cameraShakeTime -= delta;
+      this.playerController.shakeAmplitude = this.cameraShakeTime > 0 ? this.cameraShakeIntensity : 0;
+    } else if (this.playerController) {
+      this.playerController.shakeAmplitude = 0;
+    }
     if (this.skillSystem) {
       this.skillSystem.update(delta);
     }
@@ -539,12 +859,12 @@ class CombatSystem {
       }, getGround);
     });
 
-    // Broadcast live aggroed monsters to party members for real-time co-op positioning
+    // Fallback peer sync ONLY if server simulation isn't running
     if (!this.monsterSyncTimer) this.monsterSyncTimer = 0;
     this.monsterSyncTimer += delta;
     if (this.monsterSyncTimer >= 0.08) {
       this.monsterSyncTimer = 0;
-      if (window.multiplayerSystem && window.multiplayerSystem.isConnected) {
+      if (window.multiplayerSystem && window.multiplayerSystem.isConnected && !window.multiplayerSystem.serverSimActive) {
         const aggroed = [];
         this.monsters.forEach(m => {
           if (!m.isDead && (m.state === 'AGGRO' || m.state === 'ATTACK') && !m.isControlledRemotely) {
@@ -564,6 +884,74 @@ class CombatSystem {
       }
     }
 
+    // 1B. Update Boss Red-Zone Telegraphs
+    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
+      const t = this.telegraphs[i];
+      t.age += delta;
+      const pct = Math.min(1, t.age / t.duration);
+      t.fillMesh.scale.set(pct, 1, pct);
+      t.ringMat.opacity = 0.7 + Math.sin(t.age * 16) * 0.25;
+      if (t.age >= t.duration) {
+        this.scene.remove(t.outerMesh);
+        this.scene.remove(t.fillMesh);
+        t.outerMesh.geometry.dispose();
+        t.fillMesh.geometry.dispose();
+        t.ringMat.dispose();
+        t.fillMat.dispose();
+        this.telegraphs.splice(i, 1);
+
+        if (window.soundFX) window.soundFX.playGolemSlam();
+        this.triggerScreenShake(0.32, 0.30);
+        if (this.damageSystem) this.damageSystem.spawnHitSparks(t.center, 0xef4444);
+
+        const dist = Math.hypot(pPos.x - t.center.x, pPos.z - t.center.z);
+        const pgY = getGround(pPos.x, pPos.z);
+        const jumping = pPos.y > pgY + 0.65;
+        if (dist <= t.radius && !jumping) {
+          this.damagePlayer(t.damage, t.center);
+        }
+      }
+    }
+
+    // 1C. Update Practice Training Dummies
+    if (this.trainingDummies) {
+      this.trainingDummies.forEach(d => {
+        if (d.wobble > 0) {
+          d.wobble = Math.max(0, d.wobble - delta * 1.4);
+          d.group.rotation.z = Math.sin(Date.now() * 0.032) * d.wobble;
+        } else {
+          d.group.rotation.z = 0;
+        }
+      });
+    }
+
+    // 1D. Update Synchronized Siege Raiders
+    if (this.siegeRaiders && this.siegeRaiders.size > 0) {
+      this.siegeRaiders.forEach(r => {
+        if (r.isDead) return;
+        r.updateOverheadUI(this.camera);
+        if (r.targetServerPos) {
+          const prevX = r.position.x, prevZ = r.position.z;
+          r.position.x = THREE.MathUtils.lerp(r.position.x, r.targetServerPos.x, Math.min(1, 10 * delta));
+          r.position.z = THREE.MathUtils.lerp(r.position.z, r.targetServerPos.z, Math.min(1, 10 * delta));
+          r.position.y = getGround(r.position.x, r.position.z);
+          r.group.position.copy(r.position);
+          if (r.targetServerRotY !== undefined) r.group.rotation.y = r.targetServerRotY;
+          const moving = Math.hypot(r.position.x - prevX, r.position.z - prevZ) > 0.005;
+          r.runPhase += delta * 10;
+          r.meshGroup.position.y = moving ? Math.abs(Math.sin(r.runPhase)) * 0.12 : 0;
+        }
+        const safe = window.WorldMapConfig && window.WorldMapConfig.isSafeZone ? window.WorldMapConfig.isSafeZone(pPos.x, pPos.z) : false;
+        if (!safe && r.position.distanceTo(pPos) <= 1.8) {
+          r.attackCooldown -= delta;
+          if (r.attackCooldown <= 0) {
+            r.attackCooldown = 1.6;
+            this.damagePlayer(r.attackPower, r.position);
+          }
+        }
+      });
+    }
+
     // 2. Update Magic Projectiles (Elf Mage)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
@@ -571,7 +959,7 @@ class CombatSystem {
       proj.mesh.position.addScaledVector(proj.dir, moveDist);
       proj.distanceTraveled += moveDist;
 
-      // Check collision with monsters
+      // Check collision with monsters, dummies & siege raiders
       let hasHit = false;
       for (let m of this.monsters) {
         if (!m.isDead && m.position.distanceTo(proj.mesh.position) < 1.4) {
@@ -579,6 +967,11 @@ class CombatSystem {
           hasHit = true;
           break;
         }
+      }
+      if (!hasHit) {
+        const beforeCombo = this.comboCount;
+        this.hitExtrasInArea(proj.mesh.position, 1.4, this.getTotalAtk(), false);
+        if (this.comboCount > beforeCombo) hasHit = true;
       }
 
       if (hasHit || proj.distanceTraveled >= proj.maxDistance) {

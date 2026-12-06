@@ -27,7 +27,7 @@ class SaveSettingsSystem {
     });
   }
 
-  saveGame() {
+  saveGame(silent = false) {
     if (!this.combatSystem) return;
 
     const data = {
@@ -42,7 +42,8 @@ class SaveSettingsSystem {
         potions: this.combatSystem.potions,
         attackPower: this.combatSystem.attackPower,
         weaponTier: this.combatSystem.weaponTier,
-        inventory: this.combatSystem.inventory
+        inventory: this.combatSystem.inventory,
+        openedChests: Array.from(this.combatSystem.openedChests || [])
       },
       inventory: this.inventorySystem ? {
         equipped: this.inventorySystem.equipped,
@@ -57,7 +58,7 @@ class SaveSettingsSystem {
 
     try {
       localStorage.setItem(this.saveKey, JSON.stringify(data));
-      if (window.gameHUD) {
+      if (!silent && window.gameHUD) {
         window.gameHUD.showSimpleToast('💾 Game Progress Saved');
       }
     } catch (e) {
@@ -84,6 +85,16 @@ class SaveSettingsSystem {
       this.combatSystem.attackPower = data.combat.attackPower || 26;
       this.combatSystem.inventory = data.combat.inventory || {};
 
+      // Restore Looted Chests cleanly so chests cannot be infinitely farmed on reload
+      if (Array.isArray(data.combat.openedChests)) {
+        data.combat.openedChests.forEach(cId => {
+          this.combatSystem.openedChests.add(cId);
+          if (this.combatSystem.markChestOpenedVisual) {
+            this.combatSystem.markChestOpenedVisual(cId);
+          }
+        });
+      }
+
       // Restore Weapon Tier & Aura
       if (data.combat.weaponTier >= 2) {
         this.combatSystem.weaponTier = data.combat.weaponTier;
@@ -106,10 +117,14 @@ class SaveSettingsSystem {
         }
       }
 
-      // Restore Quests & Rank (Preserve newly added quests from updates!)
+      // Restore Quests & Rank (Preserve newly added quests without wiping status of saved ones!)
       if (this.questSystem && data.quest) {
         if (data.quest.quests) {
-          this.questSystem.quests = { ...this.questSystem.quests, ...data.quest.quests };
+          for (const [qid, savedQ] of Object.entries(data.quest.quests)) {
+            if (this.questSystem.quests[qid]) {
+              this.questSystem.quests[qid] = { ...this.questSystem.quests[qid], ...savedQ };
+            }
+          }
         }
         if (data.quest.activeQuestId && this.questSystem.quests[data.quest.activeQuestId]) {
           this.questSystem.activeQuest = this.questSystem.quests[data.quest.activeQuestId];

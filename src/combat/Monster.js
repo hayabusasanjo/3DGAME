@@ -37,11 +37,14 @@ class Monster {
     // Flash timer when hit
     this.flashTimer = 0;
 
-    // Multiplayer Co-Op Synchronized Position & Remote Target
+    // Multiplayer Co-Op Synchronized Position & Server Authority
     this.remoteSyncPos = null;
     this.remoteSyncRotY = null;
     this.remoteSyncTime = 0;
     this.isControlledRemotely = false;
+    this.serverTargetPos = null;
+    this.serverTargetRotY = 0;
+    this.isMovingFromServer = false;
 
     this.group = new THREE.Group();
     this.group.position.copy(this.position);
@@ -175,14 +178,25 @@ class Monster {
     }
   }
 
-  die(syncToNetwork = true) {
+  receiveNetworkHit(amount, newHp, isCrit = false, attackerPos = null) {
+    if (this.isDead) return;
+    if (typeof newHp === 'number') this.hp = Math.max(0, newHp);
+    else this.hp = Math.max(0, this.hp - amount);
+    this.updateHealthBar();
+    this.damageSystem.spawnNumber(this.position.clone().add(new THREE.Vector3(0, 0.8, 0)), amount, isCrit ? 'crit' : 'normal');
+    if (window.soundFX) window.soundFX.playHit(isCrit);
+    this.flashTimer = 0.16;
+    this.setEmissiveFlash(true);
+  }
+
+  die(syncToNetwork = true, grantRewards = true) {
     if (this.isDead) return;
     this.isDead = true;
     this.state = 'DEAD';
     this.hp = 0;
     this.respawnTimer = this.isBoss ? 35.0 : 16.0;
 
-    if (window.soundFX) {
+    if (window.soundFX && grantRewards) {
       window.soundFX.playMonsterDeath();
     }
 
@@ -190,8 +204,8 @@ class Monster {
     this.damageSystem.spawnHitSparks(this.position, 0x38bdf8);
     this.group.visible = false;
 
-    // Trigger onDeath callback (CombatSystem will reward EXP, Gold, and spawn Loot)
-    if (this.onDeath) {
+    // Trigger onDeath callback ONLY when eligible for loot/EXP/Quest credit!
+    if (grantRewards && this.onDeath) {
       this.onDeath(this);
     }
   }
@@ -202,6 +216,8 @@ class Monster {
     this.position.copy(this.spawnPos);
     this.group.position.copy(this.position);
     this.state = 'IDLE';
+    this.serverTargetPos = null;
+    this.isMovingFromServer = false;
     this.group.visible = true;
     this.alertSprite.visible = false;
     this.setEmissiveFlash(false);
@@ -219,9 +235,66 @@ class Monster {
   }
 
   enforceSafeZoneBarrier() {
-    if (this.isPosInSafeZone(this.position.x, this.position.z)) {
-      this.position.z = 15.2;
+    if (!this.isPosInSafeZone(this.position.x, this.position.z)) return;
+    const dSouth = Math.abs(15.2 - this.position.z);
+    const dWest = Math.abs(this.position.x - (-24.2));
+    const dEast = Math.abs(24.2 - this.position.x);
+    if (dSouth <= dWest && dSouth <= dEast) {
+      this.position.z = 15.3;
+    } else if (dWest <= dEast) {
+      this.position.x = -24.3;
+    } else {
+      this.position.x = 24.3;
     }
+  }
+
+  applyServerState(x, y, z, rotY, state, hp) {
+    if (!this.serverTargetPos) this.serverTargetPos = new THREE.Vector3(x, y, z);
+    else this.serverTargetPos.set(x, y, z);
+    this.serverTargetRotY = rotY || 0;
+    if (state) this.state = state;
+    if (typeof hp === 'number' && Math.abs(this.hp - hp) > 0.5) {
+      this.hp = hp;
+      this.updateHealthBar();
+    }
+    if (this.alertSprite) {
+      this.alertSprite.visible = (this.state === 'AGGRO' || this.state === 'ATTACK');
+    }
+  }
+
+  syncFromServerStep(delta, localPlayerPos, onPlayerAttack, atkRadius, atkCdMax, getGroundHeight) {
+    if (!window.multiplayerSystem || !window.multiplayerSystem.serverSimActive || !this.serverTargetPos) {
+      return false;
+    }
+    const prevX = this.position.x;
+    const prevZ = this.position.z;
+    const lerpRate = Math.min(1, 10.5 * delta);
+    this.position.x = THREE.MathUtils.lerp(this.position.x, this.serverTargetPos.x, lerpRate);
+    this.position.z = THREE.MathUtils.lerp(this.position.z, this.serverTargetPos.z, lerpRate);
+    this.enforceSafeZoneBarrier();
+    this.isMovingFromServer = Math.hypot(this.position.x - prevX, this.position.z - prevZ) > 0.008;
+
+    let diff = (this.serverTargetRotY - this.group.rotation.y) % (Math.PI * 2);
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    this.group.rotation.y += diff * Math.min(1, 12 * delta);
+
+    if (getGroundHeight) {
+      this.position.y = getGroundHeight(this.position.x, this.position.z);
+    }
+    this.group.position.copy(this.position);
+
+    const localDist = this.position.distanceTo(localPlayerPos);
+    const localSafe = this.isPosInSafeZone(localPlayerPos.x, localPlayerPos.z);
+    if (this.state === 'AGGRO' && !localSafe && localDist <= atkRadius) {
+      this.attackCooldown -= delta;
+      if (this.attackCooldown <= 0) {
+        this.attackCooldown = atkCdMax;
+        if (onPlayerAttack) onPlayerAttack(this.attackPower, this.position);
+        if (window.soundFX) window.soundFX.playHit(this.isBoss);
+      }
+    }
+    return true;
   }
 
   syncRemoteState(x, y, z, rotY, state) {
@@ -368,7 +441,22 @@ class SlimeMonster extends Monster {
       }
     }
 
-    // Remote Peer Co-Op Target Sync
+    // Authoritative Server Co-Op Sync when connected
+    if (this.syncFromServerStep(delta, playerPos, onPlayerAttack, this.attackRadius, 1.6, getGroundHeight)) {
+      this.hopPhase += delta * (this.state === 'AGGRO' ? 7.5 : 3.8);
+      const hopSin = Math.sin(this.hopPhase);
+      const isAirborne = hopSin > 0.05 && this.state !== 'IDLE';
+      this.meshGroup.position.y = isAirborne ? hopSin * (this.state === 'AGGRO' ? 0.65 : 0.35) : 0;
+      if (isAirborne) {
+        this.meshGroup.scale.set(0.85, 1.28, 0.85);
+      } else {
+        const impactSquash = 1.0 + Math.abs(hopSin) * 0.22;
+        this.meshGroup.scale.set(impactSquash, 1.0 / impactSquash, impactSquash);
+      }
+      return;
+    }
+
+    // Remote Peer Co-Op Target Sync (Fallback)
     const remoteTarget = this.getRemoteTarget();
 
     // Check nearest player among local and remote party members!
@@ -544,6 +632,8 @@ class HornedRabbitMonster extends Monster {
       ear.rotation.set(-0.25, 0, side * 0.15);
       ear.castShadow = true;
       this.meshGroup.add(ear);
+      if (side < 0) this.leftEar = ear;
+      else this.rightEar = ear;
     }
 
     // 4. Golden Unicorn Horn
@@ -593,7 +683,21 @@ class HornedRabbitMonster extends Monster {
       }
     }
 
-    // Remote Peer Co-Op Target Sync
+    // Authoritative Server Co-Op Sync when connected
+    if (this.syncFromServerStep(delta, playerPos, onPlayerAttack, this.attackRadius, 1.5, getGroundHeight)) {
+      this.hopPhase += delta * (this.state === 'AGGRO' ? 9.5 : 5.0);
+      const hopSin = Math.sin(this.hopPhase);
+      const isAirborne = hopSin > 0.05 && this.state !== 'IDLE';
+      this.meshGroup.position.y = isAirborne ? hopSin * (this.state === 'AGGRO' ? 0.58 : 0.32) : 0;
+      if (this.leftEar && this.rightEar) {
+        const earTilt = isAirborne ? -0.35 : 0.1;
+        this.leftEar.rotation.x = THREE.MathUtils.lerp(this.leftEar.rotation.x, earTilt, 0.2);
+        this.rightEar.rotation.x = THREE.MathUtils.lerp(this.rightEar.rotation.x, earTilt, 0.2);
+      }
+      return;
+    }
+
+    // Remote Peer Co-Op Target Sync (Fallback)
     const remoteTarget = this.getRemoteTarget();
 
     // Check nearest player among local and remote party members!
@@ -856,7 +960,19 @@ class KingSlimeBoss extends Monster {
       }
     }
 
-    // Remote Peer Co-Op Target Sync
+    // Authoritative Server Co-Op Sync when connected
+    if (this.syncFromServerStep(delta, playerPos, onPlayerAttack, 2.8, 2.0, getGroundHeight)) {
+      this.hopPhase += delta * (this.state === 'AGGRO' ? 6.0 : 3.5);
+      const hopSin = Math.sin(this.hopPhase);
+      const hopHeight = this.state === 'IDLE' ? 0 : Math.max(0, hopSin) * (this.state === 'AGGRO' ? 1.1 : 0.6);
+      this.meshGroup.position.y = hopHeight;
+      if (hopHeight > 0.1) this.meshGroup.scale.set(0.9, 1.2, 0.9);
+      else this.meshGroup.scale.set(1.15, 0.85, 1.15);
+      this.updateShockwaves(delta);
+      return;
+    }
+
+    // Remote Peer Co-Op Target Sync (Fallback)
     const remoteTarget = this.getRemoteTarget();
 
     // Check nearest player among local and remote party members!
@@ -1175,7 +1291,17 @@ class CrystalSpiderMonster extends Monster {
       }
     }
 
-    // Remote Peer Co-Op Target Sync
+    // Authoritative Server Co-Op Sync when connected
+    if (this.syncFromServerStep(delta, playerPos, onPlayerAttack, this.attackRadius, 1.4, getGroundHeight)) {
+      this.walkPhase += delta * (this.state === 'AGGRO' ? 14.0 : 7.0);
+      this.legs.forEach(l => {
+        const legPhase = this.walkPhase + l.index * 1.2 + (l.side > 0 ? 0 : Math.PI);
+        l.mesh.rotation.x = this.state === 'IDLE' ? 0 : Math.sin(legPhase) * 0.35;
+      });
+      return;
+    }
+
+    // Remote Peer Co-Op Target Sync (Fallback)
     const remoteTarget = this.getRemoteTarget();
 
     // Check nearest player among local and remote party members!
@@ -1565,7 +1691,30 @@ class GoblinScoutMonster extends Monster {
       }
     }
 
-    // Remote Peer Co-Op Target Sync
+    // Authoritative Server Co-Op Sync when connected
+    if (this.syncFromServerStep(delta, playerPos, onPlayerAttack, this.attackRadius, 1.5, getGroundHeight)) {
+      this.runPhase += delta * (this.state === 'AGGRO' ? 12.0 : 6.0);
+      const isMoving = this.state !== 'IDLE' && this.isMovingFromServer;
+      this.meshGroup.position.y = isMoving ? Math.abs(Math.sin(this.runPhase)) * 0.12 : 0;
+      if (isMoving) {
+        const legAngle = Math.sin(this.runPhase) * 0.55;
+        if (this.leftLeg) this.leftLeg.rotation.x = legAngle;
+        if (this.rightLeg) this.rightLeg.rotation.x = -legAngle;
+        if (this.rightArm) this.rightArm.rotation.x = -legAngle * 0.9;
+        if (this.leftArm) this.leftArm.rotation.x = legAngle * 0.5;
+        if (this.headGroup) this.headGroup.rotation.z = Math.sin(this.runPhase * 0.5) * 0.08;
+      } else {
+        if (this.leftLeg) this.leftLeg.rotation.x = 0;
+        if (this.rightLeg) this.rightLeg.rotation.x = 0;
+        const breathe = Math.sin(Date.now() * 0.004);
+        if (this.rightArm) this.rightArm.rotation.x = breathe * 0.1;
+        if (this.leftArm) this.leftArm.rotation.x = -breathe * 0.1;
+        if (this.headGroup) this.headGroup.rotation.z = 0;
+      }
+      return;
+    }
+
+    // Remote Peer Co-Op Target Sync (Fallback)
     const remoteTarget = this.getRemoteTarget();
 
     // Check nearest player among local and remote party members!
@@ -1820,7 +1969,31 @@ class AncientCrystalGolemBoss extends Monster {
 
     this.updateOverheadUI(camera);
 
-    // Remote Peer Co-Op Target Sync
+    // Authoritative Server Co-Op Sync when connected
+    if (this.syncFromServerStep(delta, playerPos, onPlayerAttack, 3.2, 1.6, getGroundHeight)) {
+      if (!this.isEnraged && (this.hp / this.maxHp) < 0.35) {
+        this.isEnraged = true;
+        this.attackPower = 26;
+        this.coreMat.color.setHex(0xef4444);
+        this.coreMat.emissive.setHex(0xdc2626);
+        this.coreLight.color.setHex(0xef4444);
+        this.coreLight.intensity = 3.5;
+        if (window.soundFX) window.soundFX.playWarcry();
+        if (window.gameHUD) {
+          window.gameHUD.triggerZoneBanner('⚠️ GOLEM ENRAGED!', 'The Ancient Crystal Golem core turns crimson! +50% ATK & Speed!');
+        }
+      }
+      if (this.golemCore) {
+        const pulse = 1.0 + Math.sin(Date.now() * 0.005) * 0.15;
+        this.golemCore.scale.set(pulse, pulse, pulse);
+      }
+      const armSwing = Math.sin(Date.now() * 0.003) * 0.25;
+      if (this.armL) this.armL.rotation.x = armSwing;
+      if (this.armR) this.armR.rotation.x = -armSwing;
+      return;
+    }
+
+    // Remote Peer Co-Op Target Sync (Fallback)
     const remoteTarget = this.getRemoteTarget();
 
     // Check nearest player among local and remote party members!

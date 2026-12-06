@@ -80,30 +80,30 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
-  <!-- Modular Game Systems (Version 40 - Expanded 340m Kingdom, CC0 KayKit/Kenney GLB Assets, Multi-Room Dungeon & World Map Atlas) -->
-  <script src="./src/world/WorldMapConfig.js?v=40"></script>
-  <script src="./src/world/WorldAssetLoader.js?v=40"></script>
-  <script src="./src/world/Stage.js?v=40"></script>
-  <script src="./src/world/Town.js?v=40"></script>
-  <script src="./src/world/Plains.js?v=40"></script>
-  <script src="./src/world/Dungeon.js?v=40"></script>
-  <script src="./src/world/EnvironmentSystem.js?v=40"></script>
-  <script src="./src/world/WaystoneSystem.js?v=40"></script>
-  <script src="./src/characters/CharacterLoader.js?v=40"></script>
-  <script src="./src/characters/PlayerController.js?v=40"></script>
-  <script src="./src/characters/MountSystem.js?v=40"></script>
-  <script src="./src/combat/SoundEffects.js?v=40"></script>
-  <script src="./src/combat/DamageText.js?v=40"></script>
-  <script src="./src/combat/SkillSystem.js?v=40"></script>
-  <script src="./src/combat/InventorySystem.js?v=40"></script>
-  <script src="./src/combat/Monster.js?v=40"></script>
-  <script src="./src/combat/CombatSystem.js?v=40"></script>
-  <script src="./src/combat/QuestSystem.js?v=40"></script>
-  <script src="./src/ui/CharacterSelectUI.js?v=40"></script>
-  <script src="./src/ui/SaveSettingsSystem.js?v=40"></script>
-  <script src="./src/ui/HUD.js?v=40"></script>
-  <script src="./src/ui/MobileControls.js?v=40"></script>
-  <script src="./src/multiplayer/MultiplayerSystem.js?v=40"></script>
+  <!-- Modular Game Systems (Version 41 - Real-Time Co-Op Sync, Fixed Rotations/Colliders, Unused CC0 Assets, Compass, Dodge, Crafting & Siege) -->
+  <script src="./src/world/WorldMapConfig.js?v=42"></script>
+  <script src="./src/world/WorldAssetLoader.js?v=42"></script>
+  <script src="./src/world/Stage.js?v=42"></script>
+  <script src="./src/world/Town.js?v=42"></script>
+  <script src="./src/world/Plains.js?v=42"></script>
+  <script src="./src/world/Dungeon.js?v=42"></script>
+  <script src="./src/world/EnvironmentSystem.js?v=42"></script>
+  <script src="./src/world/WaystoneSystem.js?v=42"></script>
+  <script src="./src/characters/CharacterLoader.js?v=42"></script>
+  <script src="./src/characters/PlayerController.js?v=42"></script>
+  <script src="./src/characters/MountSystem.js?v=42"></script>
+  <script src="./src/combat/SoundEffects.js?v=42"></script>
+  <script src="./src/combat/DamageText.js?v=42"></script>
+  <script src="./src/combat/SkillSystem.js?v=42"></script>
+  <script src="./src/combat/InventorySystem.js?v=42"></script>
+  <script src="./src/combat/Monster.js?v=42"></script>
+  <script src="./src/combat/CombatSystem.js?v=42"></script>
+  <script src="./src/combat/QuestSystem.js?v=42"></script>
+  <script src="./src/ui/CharacterSelectUI.js?v=42"></script>
+  <script src="./src/ui/SaveSettingsSystem.js?v=42"></script>
+  <script src="./src/ui/HUD.js?v=42"></script>
+  <script src="./src/ui/MobileControls.js?v=42"></script>
+  <script src="./src/multiplayer/MultiplayerSystem.js?v=42"></script>
 </head>
 <body>
   <!-- Auto-Landscape Warning on Mobile -->
@@ -187,6 +187,8 @@
           ...dungeon.getGroundMeshes()
         ];
         playerController.setGroundMeshes(allGroundMeshes);
+        if (plains.getCollisionObstacles) playerController.addObstacles(plains.getCollisionObstacles());
+        if (dungeon.getCollisionObstacles) playerController.addObstacles(dungeon.getCollisionObstacles());
 
         // Setup Action RPG Combat Engine & Interactive Treasure Chests
         combatSystem = new CombatSystem(stage.scene, stage.camera, playerController, damageSystem);
@@ -211,6 +213,7 @@
 
         // Setup 24-Hour Day/Night Cycle, Atmosphere Isolation & Dynamic Weather
         environmentSystem = new EnvironmentSystem(stage.scene, stage.sunLight, stage.hemiLight);
+        window.gameEnvironment = environmentSystem;
         environmentSystem.setTownLamps(town.getLamps());
         environmentSystem.setWorldGroups({
           town: town.townGroup,

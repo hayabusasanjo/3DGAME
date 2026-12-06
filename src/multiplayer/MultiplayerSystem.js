@@ -11,6 +11,13 @@ class RemotePlayer {
     this.name = data.name || 'Hero';
     this.classId = data.classId || 'human';
     this.level = data.level || 1;
+    this.hp = data.hp || 100;
+    this.maxHp = data.maxHp || 100;
+    this.weaponTier = data.weaponTier || 1;
+    this.equipped = data.equipped || {};
+    this.remoteVisualMeshes = {};
+    this.weaponAuraLight = null;
+    this.dodgeSpinTimer = 0;
 
     this.container = new THREE.Group();
     this.container.name = `RemotePlayer_${this.id}`;
@@ -108,13 +115,14 @@ class RemotePlayer {
       position: absolute;
       transform: translate(-50%, -100%);
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 3px;
       background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(8px);
       border: 1.5px solid #38bdf8;
-      border-radius: 12px;
-      padding: 3px 10px;
+      border-radius: 10px;
+      padding: 4px 9px;
       color: #f8fafc;
       font-family: 'Segoe UI', -apple-system, sans-serif;
       font-size: 11px;
@@ -126,10 +134,16 @@ class RemotePlayer {
       pointer-events: none;
       display: none;
     `;
+    const hpPct = Math.max(0, Math.min(100, Math.round((this.hp / Math.max(1, this.maxHp)) * 100)));
     tag.innerHTML = `
-      <span>${icon}</span>
-      <span style="letter-spacing: 0.5px;">${this.name}</span>
-      <span style="background: rgba(56, 189, 248, 0.25); color: #38bdf8; border-radius: 6px; padding: 1px 5px; font-size: 9px;">Lv.${this.level}</span>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <span>${icon}</span>
+        <span style="letter-spacing: 0.4px;">${this.name}</span>
+        <span class="rp-lvl" style="background: rgba(56, 189, 248, 0.25); color: #38bdf8; border-radius: 5px; padding: 1px 5px; font-size: 9px;">Lv.${this.level}</span>
+      </div>
+      <div style="width:100%;height:4px;background:rgba(15,23,42,0.95);border-radius:3px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);">
+        <div class="rp-hp-fill" style="width:${hpPct}%;height:100%;background:#10b981;transition:width 0.15s;"></div>
+      </div>
     `;
     this.tagLayer.appendChild(tag);
     this.tagElement = tag;
@@ -162,19 +176,79 @@ class RemotePlayer {
     this.speechTimer = 0;
   }
 
-  updateNameplate(level) {
+  updateNameplate(level, hp = null, maxHp = null) {
     if (level && level !== this.level) {
       this.level = level;
-      const classIcons = { human: '⚔️', elf: '🌿', dwarf: '🛡️', beastman: '🐺' };
-      const icon = classIcons[this.classId] || '⚔️';
-      if (this.tagElement) {
-        this.tagElement.innerHTML = `
-          <span>${icon}</span>
-          <span style="letter-spacing: 0.5px;">${this.name}</span>
-          <span style="background: rgba(56, 189, 248, 0.25); color: #38bdf8; border-radius: 6px; padding: 1px 5px; font-size: 9px;">Lv.${this.level}</span>
-        `;
+      const lvlEl = this.tagElement ? this.tagElement.querySelector('.rp-lvl') : null;
+      if (lvlEl) lvlEl.innerText = `Lv.${this.level}`;
+    }
+    if (hp !== null && maxHp !== null && this.tagElement) {
+      this.hp = hp;
+      this.maxHp = Math.max(1, maxHp);
+      const fill = this.tagElement.querySelector('.rp-hp-fill');
+      if (fill) {
+        const pct = Math.max(0, Math.min(100, (this.hp / this.maxHp) * 100));
+        fill.style.width = `${pct}%`;
+        fill.style.background = pct > 50 ? '#10b981' : (pct > 25 ? '#fbbf24' : '#ef4444');
       }
     }
+  }
+
+  syncVisualGear(weaponTier, equipped = {}) {
+    if (weaponTier && weaponTier !== this.weaponTier) {
+      this.weaponTier = weaponTier;
+      if (this.weaponAuraLight) {
+        this.container.remove(this.weaponAuraLight);
+        this.weaponAuraLight = null;
+      }
+      if (this.weaponTier >= 2) {
+        const col = this.weaponTier >= 3 ? 0xf59e0b : 0x38bdf8;
+        const light = new THREE.PointLight(col, 1.5, 5);
+        light.position.set(0.4, 1.2, 0.4);
+        this.container.add(light);
+        this.weaponAuraLight = light;
+      }
+    }
+    const eqKey = JSON.stringify(equipped || {});
+    if (eqKey === this._lastEqKey) return;
+    this._lastEqKey = eqKey;
+
+    ['head', 'chest', 'cape', 'ring'].forEach(slot => {
+      if (this.remoteVisualMeshes[slot]) {
+        this.container.remove(this.remoteVisualMeshes[slot]);
+        this.remoteVisualMeshes[slot] = null;
+      }
+      if (!equipped || !equipped[slot]) return;
+      const g = new THREE.Group();
+      const steel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
+      const cloth = new THREE.MeshStandardMaterial({ color: equipped[slot] === 'crimson_cloak' ? 0xdc2626 : 0x0f766e, roughness: 0.85, side: THREE.DoubleSide });
+      const crystal = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.4 });
+      if (slot === 'chest') {
+        for (const px of [-0.34, 0.34]) {
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), steel);
+          p.scale.set(1.0, 0.65, 1.25);
+          p.position.set(px, 1.34, 0);
+          g.add(p);
+        }
+      } else if (slot === 'cape') {
+        const c = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 1.15), cloth);
+        c.position.set(0, 0.82, -0.22);
+        c.rotation.x = 0.16;
+        g.add(c);
+      } else if (slot === 'head') {
+        const tiara = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 6, 16), gold);
+        tiara.rotation.x = Math.PI / 2;
+        tiara.position.set(0, 1.68, 0.02);
+        g.add(tiara);
+      } else if (slot === 'ring') {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 6, 10), crystal);
+        ring.position.set(0.36, 0.82, 0.1);
+        g.add(ring);
+      }
+      this.container.add(g);
+      this.remoteVisualMeshes[slot] = g;
+    });
   }
 
   showSpeech(text) {
@@ -478,14 +552,62 @@ class RemotePlayer {
 
   performAttack() {
     this.setAnim('attack');
-    this.spawnVisualSlash();
+    if (this.classId === 'elf') {
+      this.spawnVisualProjectile();
+    } else {
+      this.spawnVisualSlash();
+    }
     if (window.soundFX) window.soundFX.playAttack(this.classId === 'elf' ? 'spell' : 'slash');
+  }
+
+  performDodge() {
+    const p = this.container.position;
+    if (window.combatSystem && window.combatSystem.damageSystem) {
+      window.combatSystem.damageSystem.spawnHitSparks(p, 0xe0f2fe);
+    }
+  }
+
+  performLevelUp() {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 8, 16, 1, true), mat);
+    mesh.position.set(this.container.position.x, this.container.position.y + 4, this.container.position.z);
+    this.scene.add(mesh);
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      const e = (Date.now() - t0) / 1000;
+      if (e > 1.3) {
+        clearInterval(timer);
+        if (mesh.parent) mesh.parent.remove(mesh);
+      } else {
+        mesh.rotation.y += 0.12;
+        mat.opacity = 0.85 * (1 - e / 1.3);
+      }
+    }, 30);
   }
 
   performSkill(data) {
     this.setAnim('attack');
-    this.spawnVisualSkill(data);
+    this.spawnVisualSkill(data || {});
     if (window.soundFX) window.soundFX.playAttack('spell');
+  }
+
+  spawnVisualProjectile() {
+    const pPos = this.container.position;
+    const rotY = this.container.rotation.y;
+    const forward = new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY)).normalize();
+    const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.4, roughness: 0.1 });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), mat);
+    orb.position.set(pPos.x + forward.x * 0.8, pPos.y + 1.2, pPos.z + forward.z * 0.8);
+    this.scene.add(orb);
+    let dist = 0;
+    const iv = setInterval(() => {
+      orb.position.addScaledVector(forward, 0.55);
+      dist += 0.55;
+      if (dist >= 15) {
+        clearInterval(iv);
+        if (orb.parent) orb.parent.remove(orb);
+      }
+    }, 30);
   }
 
   spawnVisualSlash() {
@@ -517,17 +639,73 @@ class RemotePlayer {
   }
 
   spawnVisualSkill(data) {
-    const ringGeo = new THREE.RingGeometry(0.5, 3.8, 24);
+    const skillId = data ? data.skillId : null;
+    const pPos = this.container.position;
+    const rotY = this.container.rotation.y;
+    const forward = new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY)).normalize();
+    const dmgSys = window.combatSystem ? window.combatSystem.damageSystem : null;
+
+    if (skillId === 'frost_nova') {
+      const group = new THREE.Group();
+      group.position.set(pPos.x, pPos.y + 0.1, pPos.z);
+      const iceMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 });
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI * 2) / 8;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.4, 6), iceMat);
+        spike.position.set(Math.sin(ang) * 3.2, 0.7, Math.cos(ang) * 3.2);
+        group.add(spike);
+      }
+      this.scene.add(group);
+      setTimeout(() => { if (group.parent) group.parent.remove(group); }, 650);
+      return;
+    }
+
+    if (skillId === 'thunder_strike') {
+      const strikePos = pPos.clone().addScaledVector(forward, 6.0);
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 24, 8), boltMat);
+      bolt.position.set(strikePos.x, strikePos.y + 12, strikePos.z);
+      this.scene.add(bolt);
+      setTimeout(() => { if (bolt.parent) bolt.parent.remove(bolt); }, 320);
+      return;
+    }
+
+    if (skillId === 'earth_shatter') {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5 });
+      const fiss = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.2, 3.8), mat);
+      const sp = pPos.clone().addScaledVector(forward, 2.5);
+      fiss.position.set(sp.x, sp.y + 0.08, sp.z);
+      fiss.rotation.y = rotY;
+      this.scene.add(fiss);
+      setTimeout(() => { if (fiss.parent) fiss.parent.remove(fiss); }, 650);
+      return;
+    }
+
+    if (skillId === 'shadow_dash' && dmgSys) {
+      dmgSys.spawnHitSparks(pPos, 0x9333ea);
+      return;
+    }
+
+    if (skillId === 'savage_flurry' && dmgSys) {
+      for (let i = 0; i < 3; i++) {
+        dmgSys.spawnHitSparks(pPos.clone().addScaledVector(forward, 1.4 + i * 0.4), 0xef4444);
+      }
+      return;
+    }
+
+    const colorHex = skillId === 'berserker_warcry' ? 0xef4444 : (skillId === 'holy_cleave' ? 0xfef08a : 0xfbbf24);
+    const outerR = skillId === 'holy_cleave' ? 5.0 : 3.2;
+    const ringGeo = new THREE.RingGeometry(0.6, outerR, 24);
     ringGeo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xfbbf24,
+      color: colorHex,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.9,
       blending: THREE.AdditiveBlending
     });
     const ring = new THREE.Mesh(ringGeo, mat);
-    ring.position.set(this.container.position.x, this.container.position.y + 0.2, this.container.position.z);
+    ring.position.set(pPos.x, pPos.y + 0.25, pPos.z);
     this.scene.add(ring);
 
     let scale = 1.0;
@@ -538,7 +716,7 @@ class RemotePlayer {
         clearInterval(interval);
         if (ring.parent) ring.parent.remove(ring);
       } else {
-        scale += 0.15;
+        scale += 0.14;
         ring.scale.set(scale, 1, scale);
         mat.opacity = (0.45 - elapsed) / 0.45;
       }
@@ -737,6 +915,13 @@ class MultiplayerSystem {
         const rotY = this.playerController ? this.playerController.rotationY : Math.PI;
         const isRiding = this.playerController ? !!this.playerController.isRidingMount : false;
 
+        const inv = window.gameHUD ? window.gameHUD.inventorySystem : null;
+        const equipped = inv && inv.equipped ? {
+          head: inv.equipped.head ? inv.equipped.head.id : null,
+          chest: inv.equipped.chest ? inv.equipped.chest.id : null,
+          cape: inv.equipped.cape ? inv.equipped.cape.id : null,
+          ring: inv.equipped.ring ? inv.equipped.ring.id : null
+        } : {};
         this.ws.send(JSON.stringify({
           type: 'join',
           name: this.playerName,
@@ -745,7 +930,12 @@ class MultiplayerSystem {
           y: Number(pos.y.toFixed(2)),
           z: Number(pos.z.toFixed(2)),
           rotY: Number(rotY.toFixed(3)),
-          isRiding: isRiding
+          isRiding: isRiding,
+          level: this.combatSystem ? this.combatSystem.level : 1,
+          hp: this.combatSystem ? Math.round(this.combatSystem.hp) : 100,
+          maxHp: this.combatSystem ? Math.round(this.combatSystem.maxHp) : 100,
+          weaponTier: this.combatSystem ? (this.combatSystem.weaponTier || 1) : 1,
+          equipped
         }));
 
         this.startSyncLoop();
@@ -762,6 +952,7 @@ class MultiplayerSystem {
 
       this.ws.onclose = () => {
         this.isConnected = false;
+        this.serverSimActive = false;
         this.updateConnectionPill(false);
         this.addChatMessage({
           sender: 'SYSTEM',
@@ -788,11 +979,18 @@ class MultiplayerSystem {
     }));
   }
 
-  sendMonsterSync(monsters) {
+  sendSiegeStart() {
+    if (!this.isConnected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ type: 'start_siege' }));
+  }
+
+  sendSiegeDamage(raiderId, amount, isCrit) {
     if (!this.isConnected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({
-      type: 'monster_sync',
-      monsters: monsters
+      type: 'siege_damage',
+      raiderId,
+      amount: Math.round(amount),
+      isCrit: !!isCrit
     }));
   }
 
@@ -808,14 +1006,6 @@ class MultiplayerSystem {
     }));
   }
 
-  sendMonsterSync(monsters) {
-    if (!this.isConnected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(JSON.stringify({
-      type: 'monster_sync',
-      monsters: monsters
-    }));
-  }
-
   transmitPlayerState() {
     if (!this.isConnected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     if (!this.playerController) return;
@@ -825,6 +1015,16 @@ class MultiplayerSystem {
     const anim = this.characterLoader ? this.characterLoader.currentActionName : 'idle';
     const isRiding = this.playerController.isRidingMount || (this.mountSystem && this.mountSystem.isMounted);
     const lvl = this.combatSystem ? this.combatSystem.level : 1;
+    const hp = this.combatSystem ? Math.round(this.combatSystem.hp) : 100;
+    const maxHp = this.combatSystem ? Math.round(this.combatSystem.maxHp) : 100;
+    const weaponTier = this.combatSystem ? (this.combatSystem.weaponTier || 1) : 1;
+    const inv = window.gameHUD ? window.gameHUD.inventorySystem : null;
+    const equipped = inv && inv.equipped ? {
+      head: inv.equipped.head ? inv.equipped.head.id : null,
+      chest: inv.equipped.chest ? inv.equipped.chest.id : null,
+      cape: inv.equipped.cape ? inv.equipped.cape.id : null,
+      ring: inv.equipped.ring ? inv.equipped.ring.id : null
+    } : {};
 
     this.ws.send(JSON.stringify({
       type: 'update',
@@ -834,7 +1034,11 @@ class MultiplayerSystem {
       rotY: Number(rotY.toFixed(3)),
       anim: anim,
       isRiding: !!isRiding,
-      level: lvl
+      level: lvl,
+      hp,
+      maxHp,
+      weaponTier,
+      equipped
     }));
   }
 
@@ -857,8 +1061,14 @@ class MultiplayerSystem {
   handlePacket(msg) {
     if (msg.type === 'init') {
       this.myId = msg.id;
+      this.serverSimActive = true;
 
-      // Synchronize world monster states from server
+      // Sync World Clock & Weather immediately
+      if (msg.worldTime && window.gameEnvironment && window.gameEnvironment.syncFromServer) {
+        window.gameEnvironment.syncFromServer(msg.worldTime.timeOfDay, msg.worldTime.weather);
+      }
+
+      // Synchronize world monster states & positions from authoritative server
       if (msg.monsters && window.combatSystem) {
         for (const [mId, mData] of Object.entries(msg.monsters)) {
           const m = window.combatSystem.getMonsterById(mId);
@@ -873,6 +1083,17 @@ class MultiplayerSystem {
           }
         }
       }
+      if (Array.isArray(msg.monsterPositions) && window.combatSystem) {
+        msg.monsterPositions.forEach(mNet => {
+          const m = window.combatSystem.getMonsterById(mNet.id);
+          if (m && !m.isDead) {
+            m.applyServerState(mNet.x, mNet.y, mNet.z, mNet.rotY, mNet.state);
+          }
+        });
+      }
+      if (Array.isArray(msg.siegeRaiders) && msg.siegeRaiders.length > 0 && window.combatSystem && window.combatSystem.handleSiegeEvent) {
+        window.combatSystem.handleSiegeEvent({ type: 'siege_started', raiders: msg.siegeRaiders });
+      }
 
       // Spawn all existing players already in the world (Skip self)
       if (msg.existingPlayers && Array.isArray(msg.existingPlayers)) {
@@ -880,6 +1101,7 @@ class MultiplayerSystem {
           const isMe = (pData.id === this.myId);
           if (!isMe && !this.remotePlayers.has(pData.id)) {
             const remote = new RemotePlayer(this.scene, pData, this.camera);
+            if (pData.weaponTier || pData.equipped) remote.syncVisualGear(pData.weaponTier, pData.equipped);
             this.remotePlayers.set(pData.id, remote);
           }
         });
@@ -891,7 +1113,38 @@ class MultiplayerSystem {
       const isMe = pData && (pData.id === this.myId);
       if (pData && !isMe && !this.remotePlayers.has(pData.id)) {
         const remote = new RemotePlayer(this.scene, pData, this.camera);
+        if (pData.weaponTier || pData.equipped) remote.syncVisualGear(pData.weaponTier, pData.equipped);
         this.remotePlayers.set(pData.id, remote);
+      }
+    }
+
+    else if (msg.type === 'world_time') {
+      if (window.gameEnvironment && window.gameEnvironment.syncFromServer) {
+        window.gameEnvironment.syncFromServer(msg.timeOfDay, msg.weather);
+      }
+    }
+
+    else if (msg.type === 'monster_world_state') {
+      this.serverSimActive = true;
+      if (window.combatSystem && Array.isArray(msg.monsters)) {
+        msg.monsters.forEach(mNet => {
+          const m = window.combatSystem.getMonsterById(mNet.id);
+          if (m && !m.isDead && m.applyServerState) {
+            m.applyServerState(mNet.x, mNet.y, mNet.z, mNet.rotY, mNet.state, mNet.hp);
+          }
+        });
+      }
+    }
+
+    else if (msg.type === 'boss_telegraph') {
+      if (window.combatSystem && window.combatSystem.spawnBossTelegraph) {
+        window.combatSystem.spawnBossTelegraph(msg);
+      }
+    }
+
+    else if (msg.type === 'siege_started' || msg.type === 'siege_state' || msg.type === 'siege_damaged' || msg.type === 'siege_complete') {
+      if (window.combatSystem && window.combatSystem.handleSiegeEvent) {
+        window.combatSystem.handleSiegeEvent(msg);
       }
     }
 
@@ -906,14 +1159,23 @@ class MultiplayerSystem {
       if (window.combatSystem) {
         const monster = window.combatSystem.getMonsterById(msg.monsterId);
         if (monster) {
-          // Apply hit effect without re-transmitting to network
-          monster.takeDamage(msg.damage, msg.isCrit, msg.attackerPos, false);
-          monster.hp = msg.hp;
-          monster.updateHealthBar();
+          // Visual hit & HP update without triggering double-damage or local phantom kill
+          if (monster.receiveNetworkHit) {
+            monster.receiveNetworkHit(msg.damage, msg.hp, msg.isCrit, msg.attackerPos);
+          } else {
+            monster.hp = msg.hp;
+            monster.updateHealthBar();
+          }
 
           if (msg.isKilled && !monster.isDead) {
-            monster.die(false);
-            if (monster.isBoss && window.gameHUD) {
+            const myPos = this.playerController ? this.playerController.position : null;
+            const dPos = msg.deathPos || monster.position;
+            const nearKill = myPos && dPos ? Math.hypot(myPos.x - dPos.x, myPos.z - dPos.z) <= 30.0 : false;
+            const contributed = Array.isArray(msg.contributors) && this.myId && msg.contributors.includes(this.myId);
+            const rewardEligible = (msg.killerId === this.myId) || contributed || nearKill;
+
+            monster.die(false, rewardEligible);
+            if (monster.isBoss && rewardEligible && window.gameHUD) {
               window.gameHUD.triggerZoneBanner('👑 BOSS SLAIN IN CO-OP!', `${monster.name} slain by party cooperation!`);
             }
           }
@@ -951,7 +1213,10 @@ class MultiplayerSystem {
         remote.targetRotationY = msg.rotY;
         remote.isRiding = !!msg.isRiding;
         remote.setAnim(msg.anim);
-        if (msg.level) remote.updateNameplate(msg.level);
+        remote.updateNameplate(msg.level, msg.hp, msg.maxHp);
+        if (msg.weaponTier || msg.equipped) {
+          remote.syncVisualGear(msg.weaponTier, msg.equipped);
+        }
       }
     }
 
@@ -962,6 +1227,10 @@ class MultiplayerSystem {
           remote.performAttack();
         } else if (msg.action === 'skill') {
           remote.performSkill(msg.data);
+        } else if (msg.action === 'dodge') {
+          remote.performDodge();
+        } else if (msg.action === 'level_up') {
+          remote.performLevelUp();
         } else {
           remote.setAnim(msg.action);
         }
@@ -991,10 +1260,10 @@ class MultiplayerSystem {
       <style>
         #game-chat-panel {
           position: absolute;
-          left: 24px;
-          bottom: 84px;
-          width: 380px;
-          max-height: 220px;
+          left: 12px;
+          bottom: 132px;
+          width: 292px;
+          max-height: 205px;
           background: rgba(15, 23, 42, 0.78);
           backdrop-filter: blur(14px);
           border: 1px solid rgba(255, 255, 255, 0.15);

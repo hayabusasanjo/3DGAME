@@ -13,6 +13,9 @@ class WhisperingPlains {
     this.group.name = 'WhisperingPlains';
     this.chestEntries = [];
     this.animatedProps = [];
+    this.obstacles = [];
+    this.outpostNPCs = {};
+    this.outpostMixers = [];
     this.riverOffset = 0;
 
     this.initMaterials();
@@ -27,6 +30,7 @@ class WhisperingPlains {
     this.buildInstancedForestAndRocks();
     this.buildTreasureChests();
     this.buildWindParticles();
+    this.loadOutpostNPCs();
 
     this.scene.add(this.group);
   }
@@ -261,20 +265,20 @@ class WhisperingPlains {
         }
       }
 
-      // Overlay authentic Kenney CC0 Bridge GLB aesthetic architecture
+      // Overlay authentic Kenney CC0 Bridge GLB flush with deckY height
       if (window.worldAssets) {
         const assetPath = b.style === 'wood' ? 'nature/bridge_wood.glb' : 'nature/bridge_stone.glb';
         window.worldAssets.spawnModel(assetPath, bridgeGroup, {
-          pos: new THREE.Vector3(0, b.deckY - 0.45, 0),
+          pos: new THREE.Vector3(0, b.deckY - 0.72, 0),
           rotY: Math.PI / 2,
-          scale: { x: 10.5, y: 2.2, z: b.halfWidth * 1.9 }
+          scale: { x: 10.2, y: 1.8, z: b.halfWidth * 1.9 }
         });
       }
 
       this.group.add(bridgeGroup);
     });
 
-    // 3. Riverside Spinning Watermill House at (15, 0, 89)
+    // 3. Riverside Spinning Watermill House at (15, 0, 88.2)
     const millGroup = new THREE.Group();
     millGroup.position.set(15, 0.05, 88.2);
     const millBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 4.0, 4.2), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.9 }));
@@ -288,9 +292,13 @@ class WhisperingPlains {
     this.group.add(millGroup);
 
     if (window.worldAssets) {
-      window.worldAssets.spawnModel('town/watermill.glb', millGroup, {
-        pos: new THREE.Vector3(-2.4, 1.4, 0),
-        rotY: Math.PI / 2,
+      // Mount wheel inside a oriented pivot so spinning around local X dips cleanly into East-West river!
+      const wheelPivot = new THREE.Group();
+      wheelPivot.position.set(0, 1.35, 2.35);
+      wheelPivot.rotation.y = Math.PI / 2;
+      millGroup.add(wheelPivot);
+      window.worldAssets.spawnModel('town/watermill.glb', wheelPivot, {
+        pos: new THREE.Vector3(0, 0, 0),
         scale: 1.65,
         onLoad: (wheel) => {
           this.animatedProps.push({ obj: wheel, axis: 'x', speed: 1.4 });
@@ -321,18 +329,29 @@ class WhisperingPlains {
     farm.add(dome);
 
     if (window.worldAssets) {
-      window.worldAssets.spawnModel('town/windmill.glb', farm, {
-        pos: new THREE.Vector3(0, 5.2, 2.0),
-        rotY: Math.PI / 2,
+      // Pivot aligns local X axle straight forward (+Z); rotating child on X spins blades cleanly!
+      const bladePivot = new THREE.Group();
+      bladePivot.position.set(0, 5.2, 2.05);
+      bladePivot.rotation.y = Math.PI / 2;
+      farm.add(bladePivot);
+
+      window.worldAssets.spawnModel('town/windmill.glb', bladePivot, {
+        pos: new THREE.Vector3(0, 0, 0),
         scale: 1.65,
         onLoad: (blades) => {
-          this.animatedProps.push({ obj: blades, axis: 'z', speed: 0.9 });
+          this.animatedProps.push({ obj: blades, axis: 'x', speed: 0.9 });
         }
       });
       window.worldAssets.spawnModel('town/cart_high.glb', farm, {
         pos: new THREE.Vector3(-4.2, 0, 2.5),
         rotY: 0.6,
         scale: 2.0
+      });
+      this.obstacles.push({ type: 'circle', x: -28.2, z: 36.5, radius: 1.5 });
+      window.worldAssets.spawnModel('nature/sign.glb', farm, {
+        pos: new THREE.Vector3(4.5, 0, 2.5),
+        rotY: -0.4,
+        scale: 5.5
       });
     }
 
@@ -495,6 +514,8 @@ class WhisperingPlains {
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.75, 6), this.spikesMat);
       spike.position.set(px, 3.4, pz);
       camp.add(spike);
+
+      this.obstacles.push({ type: 'circle', x: 105 + px, z: 68 + pz, radius: 0.8 });
     }
 
     // 2. Fortress Watchtower at (114, 61 -> local 9, -7) built with Kenney Castle + Timber Fallback
@@ -530,7 +551,12 @@ class WhisperingPlains {
       window.worldAssets.spawnModel('nature/tent_open.glb', camp, { pos: new THREE.Vector3(-6, 0.08, -9), rotY: 0.6, scale: 5.2 });
       window.worldAssets.spawnModel('nature/tent_open.glb', camp, { pos: new THREE.Vector3(7, 0.08, 9), rotY: -2.4, scale: 5.2 });
       window.worldAssets.spawnModel('nature/tent_small.glb', camp, { pos: new THREE.Vector3(11, 0.08, 2), rotY: -1.5, scale: 4.5 });
-      window.worldAssets.spawnModel('castle/flag_banner.glb', camp, { pos: new THREE.Vector3(0, 4.0, -7.0), scale: 3.5 });
+      window.worldAssets.spawnModel('castle/flag_banner.glb', camp, { pos: new THREE.Vector3(9.0, 5.4, -7.0), scale: 3.2 });
+      this.obstacles.push(
+        { type: 'circle', x: 99, z: 59, radius: 2.2 },
+        { type: 'circle', x: 112, z: 77, radius: 2.2 },
+        { type: 'circle', x: 116, z: 70, radius: 1.6 }
+      );
     }
 
     // 4. Skull Totems
@@ -554,15 +580,15 @@ class WhisperingPlains {
     const gate = new THREE.Group();
     gate.position.set(0, 0.06, 168.5);
 
-    // Fallback flanking stone towers + grand lintel arch (upgraded seamlessly by Kenney Castle GLBs)
+    // Fallback flanking stone towers (sized below tower_roof_high so nothing pokes through)
     for (let tx of [-6.0, 6.0]) {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(3.6, 10.0, 3.6), this.darkStoneMat);
-      tower.position.set(tx, 5.0, 0);
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 6.8, 3.4), this.darkStoneMat);
+      tower.position.set(tx, 3.4, 0);
       tower.castShadow = true;
       gate.add(tower);
 
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), this.runeMat);
-      gem.position.set(tx, 10.8, 0);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), this.runeMat);
+      gem.position.set(tx, 14.9, -1.8);
       gate.add(gem);
     }
 
@@ -576,6 +602,10 @@ class WhisperingPlains {
       wall.position.set(side * 48, 7.0, 1.2);
       gate.add(wall);
     }
+    this.obstacles.push(
+      { type: 'box', minX: -92, maxX: -4.2, minZ: 167.2, maxZ: 171.5 },
+      { type: 'box', minX: 4.2, maxX: 92, minZ: 167.2, maxZ: 171.5 }
+    );
 
     const portalLight = new THREE.PointLight(0xa855f7, 2.2, 22);
     portalLight.position.set(0, 4.2, -3.5);
@@ -589,7 +619,7 @@ class WhisperingPlains {
       window.worldAssets.spawnModel('castle/gate.glb', gate, {
         pos: new THREE.Vector3(0, 0, -2.5),
         rotY: Math.PI / 2,
-        scale: 7.5
+        scale: { x: 2.5, y: 8.2, z: 12.1 }
       });
     }
 
@@ -602,11 +632,15 @@ class WhisperingPlains {
     const isRoad = window.WorldMapConfig ? window.WorldMapConfig.isOnRoad : () => false;
 
     const oaks = [];
+    const detailedTrees = [];
     const darkOaks = [];
     const fallOaks = [];
     const pines = [];
     const rocks = [];
+    const tallRocks = [];
+    const stumps = [];
     const flowers = [];
+    const purpleFlowers = [];
 
     // Seeded pseudo-random so EVERY multiplayer friend sees the exact same trees in the exact same places!
     let seed = 421337;
@@ -648,38 +682,106 @@ class WhisperingPlains {
         if (rand() < 0.7) pines.push(item);
         else oaks.push(item);
       } else {
-        oaks.push(item);
+        if (rand() < 0.35) detailedTrees.push(item);
+        else oaks.push(item);
       }
+      this.obstacles.push({ type: 'circle', x, z, radius: 1.15 });
     }
 
-    // Place 65 natural rocks & boulders
+    // Place 65 natural rocks, tall boulders & tree stumps
     for (let i = 0; i < 95; i++) {
       const x = -158 + rand() * 316;
       const z = 22 + rand() * 140;
       if (!isClear(x, z)) continue;
       const y = getH(x, z);
-      rocks.push({
-        pos: new THREE.Vector3(x, y - 0.08, z),
-        rotY: rand() * Math.PI * 2,
-        scale: 2.2 + rand() * 2.5
-      });
+      const rRoll = rand();
+      const s = 2.2 + rand() * 2.5;
+      const item = { pos: new THREE.Vector3(x, y - 0.08, z), rotY: rand() * Math.PI * 2, scale: s };
+      if (rRoll < 0.25) tallRocks.push(item);
+      else if (rRoll < 0.42) stumps.push({ pos: new THREE.Vector3(x, y - 0.04, z), rotY: rand() * Math.PI * 2, scale: 3.4 });
+      else rocks.push(item);
+      this.obstacles.push({ type: 'circle', x, z, radius: rRoll < 0.42 && rRoll >= 0.25 ? 0.75 : 1.1 });
     }
 
-    // Place 110 wildflowers
+    // Place 110 yellow & purple wildflowers
     for (let i = 0; i < 140; i++) {
       const x = -145 + rand() * 290;
       const z = 18 + rand() * 68;
       if (isRoad(x, z) || Math.abs(z - 93) < 8) continue;
       const y = getH(x, z);
-      flowers.push({ pos: new THREE.Vector3(x, y, z), rotY: rand() * Math.PI * 2, scale: 1.8 + rand() * 0.9 });
+      const fItem = { pos: new THREE.Vector3(x, y, z), rotY: rand() * Math.PI * 2, scale: 1.8 + rand() * 0.9 };
+      if (rand() < 0.42) purpleFlowers.push(fItem);
+      else flowers.push(fItem);
     }
 
     window.worldAssets.spawnInstanced('nature/tree_oak.glb', oaks, this.group);
+    window.worldAssets.spawnInstanced('nature/tree_detailed.glb', detailedTrees, this.group);
     window.worldAssets.spawnInstanced('nature/tree_oak_dark.glb', darkOaks, this.group);
     window.worldAssets.spawnInstanced('nature/tree_oak_fall.glb', fallOaks, this.group);
     window.worldAssets.spawnInstanced('nature/tree_pine.glb', pines, this.group);
     window.worldAssets.spawnInstanced('nature/rock_large.glb', rocks, this.group);
+    window.worldAssets.spawnInstanced('nature/rock_tall.glb', tallRocks, this.group);
+    window.worldAssets.spawnInstanced('nature/stump.glb', stumps, this.group);
     window.worldAssets.spawnInstanced('nature/flower_yellow.glb', flowers, this.group, { castShadow: false });
+    window.worldAssets.spawnInstanced('nature/flower_purple.glb', purpleFlowers, this.group, { castShadow: false });
+    window.worldAssets.spawnModel('nature/sign.glb', this.group, { pos: new THREE.Vector3(-4.2, 0.06, 51.0), rotY: 0.4, scale: 5.5 });
+  }
+
+  loadOutpostNPCs() {
+    if (typeof THREE.GLTFLoader === 'undefined' || !window.WorldMapConfig || !window.WorldMapConfig.OUTPOST_NPCS) return;
+    const loader = new THREE.GLTFLoader();
+    const npcModels = {
+      miller_thomas: { path: 'assets/models/human/male.glb', keep: ['Knight_Body', 'Knight_Head', 'Knight_ArmLeft', 'Knight_ArmRight', 'Knight_LegLeft', 'Knight_LegRight'] },
+      ranger_kaelen: { path: 'assets/models/elf/male.glb', keep: ['Mage_Body', 'Mage_Head', 'Mage_ArmLeft', 'Mage_ArmRight', 'Mage_LegLeft', 'Mage_LegRight', 'Mage_Cape', 'Mage_Hat', '2H_Staff'] }
+    };
+
+    window.WorldMapConfig.OUTPOST_NPCS.forEach(cfg => {
+      const mCfg = npcModels[cfg.id];
+      if (!mCfg) return;
+      loader.load(mCfg.path, (gltf) => {
+        const model = gltf.scene;
+        model.traverse(c => {
+          if (c.isMesh || c.isSkinnedMesh) {
+            c.visible = mCfg.keep.includes(c.name);
+            c.castShadow = true;
+            c.receiveShadow = true;
+          }
+        });
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const s = 1.9 / (size.y || 1);
+        model.scale.set(s, s, s);
+        model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+
+        const container = new THREE.Group();
+        container.position.set(cfg.x, cfg.y, cfg.z);
+        container.rotation.y = cfg.rotY || 0;
+        container.add(model);
+
+        const qDot = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.18, 0),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 1.5 })
+        );
+        qDot.position.y = 2.45;
+        container.add(qDot);
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(model);
+          const idle = gltf.animations.find(a => a.name === 'Idle') || gltf.animations[0];
+          if (idle) mixer.clipAction(idle).play();
+          this.outpostMixers.push(mixer);
+        }
+
+        this.group.add(container);
+        this.outpostNPCs[cfg.id] = { container, qDot, cfg };
+      });
+    });
+  }
+
+  getCollisionObstacles() {
+    return this.obstacles || [];
   }
 
   buildTreasureChests() {
@@ -717,12 +819,26 @@ class WhisperingPlains {
   }
 
   update(delta) {
-    // Animate Windmill Sails & River Watermill Wheel
+    // Animate Windmill Sails, River Watermill Wheel & Outpost NPCs
     for (let i = 0; i < this.animatedProps.length; i++) {
       const p = this.animatedProps[i];
       if (p.obj) {
         p.obj.rotation[p.axis] += p.speed * delta;
       }
+    }
+    if (this.outpostMixers) {
+      for (let i = 0; i < this.outpostMixers.length; i++) {
+        this.outpostMixers[i].update(delta);
+      }
+    }
+    const pPos = (window.gameHUD && window.gameHUD.playerController) ? window.gameHUD.playerController.position : null;
+    if (this.outpostNPCs) {
+      Object.values(this.outpostNPCs).forEach(npc => {
+        if (npc.qDot) npc.qDot.rotation.y += delta * 2.2;
+        if (pPos && npc.container.position.distanceTo(pPos) < 4.5) {
+          npc.container.rotation.y = Math.atan2(pPos.x - npc.container.position.x, pPos.z - npc.container.position.z);
+        }
+      });
     }
 
     // Subtle Flowing River Texture Animation

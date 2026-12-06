@@ -170,6 +170,29 @@
     { id: 'chest_boss_sanctum', name: 'Golem Sovereign Reliquary', x: 0, z: 282, gold: 250, potions: 4, item: null, tier: 'gold', zone: 'dungeon' }
   ];
 
+  // Open-World Outpost Side-Quest NPCs & Town Practice Targets
+  const OUTPOST_NPCS = [
+    {
+      id: 'miller_thomas',
+      name: 'Miller Thomas',
+      badge: 'Whispering Meadows Windmill Keeper',
+      x: -20.5, y: 0.06, z: 37.5, rotY: 0.6,
+      questId: 'windmill_slime_purge'
+    },
+    {
+      id: 'ranger_kaelen',
+      name: 'Ranger Kaelen',
+      badge: 'Citadel Frontier Scout',
+      x: -10.5, y: 0.06, z: 162.5, rotY: 2.7,
+      questId: 'citadel_scout_hunt'
+    }
+  ];
+
+  const TRAINING_DUMMIES = [
+    { id: 'dummy_east_1', name: 'Wooden Training Dummy', x: 8.6, z: -13.6, rotY: -0.4 },
+    { id: 'dummy_west_1', name: 'Iron-Bound Training Dummy', x: -8.6, z: -13.6, rotY: 0.4 }
+  ];
+
   // Unified Monster & Boss Spawns (Consumed by BOTH Client CombatSystem & Node Server!)
   const MONSTER_SPAWNS = [
     // 1. South Whispering Meadows (Lv. 1-3 Starter Field)
@@ -346,6 +369,8 @@
     ROADS,
     WAYSTONES,
     TREASURE_CHESTS,
+    OUTPOST_NPCS,
+    TRAINING_DUMMIES,
     MONSTER_SPAWNS,
     getHeightAt,
     isSafeZone,

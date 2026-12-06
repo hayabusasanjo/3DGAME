@@ -10,6 +10,7 @@ class MysticCaverns {
     this.crystals = [];
     this.torches = [];
     this.chestEntries = [];
+    this.obstacles = [];
 
     this.initMaterials();
     this.buildSubterraneanShell();
@@ -181,17 +182,33 @@ class MysticCaverns {
     for (let x of [-22, -18, -14, -10, -6, 6, 10, 14, 18, 22]) {
       wallsPillar.push({ pos: new THREE.Vector3(x, 0, 204), rotY: 0, sx: 1.0, sy: 1.6, sz: 1.0 });
     }
+    this.obstacles.push(
+      { type: 'box', minX: -26, maxX: -4.1, minZ: 203.2, maxZ: 204.8 },
+      { type: 'box', minX: 4.1, maxX: 26, minZ: 203.2, maxZ: 204.8 }
+    );
     window.worldAssets.spawnModel('dungeon/wall_doorway.glb', this.group, {
       pos: new THREE.Vector3(0, 0, 204),
-      scale: { x: 2.1, y: 1.7, z: 1.4 }
+      scale: { x: 2.1, y: 1.7, z: 1.4 },
+      onLoad: (m) => {
+        const door = m.getObjectByName('wall_doorway_door');
+        if (door) door.rotation.y = Math.PI * 0.55; // Swing heavy door wide open!
+      }
     });
 
     // 3. Room 2 Outer Walls (x = +/-26.5, z = 206..246)
+    const wallsGated = [];
+    const wallsWindow = [];
     for (let z = 206; z <= 246; z += 4) {
       for (let side of [-1, 1]) {
         const rot = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-        const arr = (z % 12 === 2) ? wallsBroken : wallsArched;
-        arr.push({ pos: new THREE.Vector3(side * 26.5, 0, z), rotY: rot, sx: 1.0, sy: 1.6, sz: 1.0 });
+        if (z === 222 || z === 226) {
+          wallsGated.push({ pos: new THREE.Vector3(side * 26.5, 0, z), rotY: rot, sx: 1.0, sy: 1.6, sz: 1.0 });
+        } else if (z % 16 === 2) {
+          wallsWindow.push({ pos: new THREE.Vector3(side * 26.5, 0, z), rotY: rot, sx: 1.0, sy: 1.6, sz: 1.0 });
+        } else {
+          const arr = (z % 12 === 2) ? wallsBroken : wallsArched;
+          arr.push({ pos: new THREE.Vector3(side * 26.5, 0, z), rotY: rot, sx: 1.0, sy: 1.6, sz: 1.0 });
+        }
         if (z % 8 === 6) {
           torchesMounted.push({ pos: new THREE.Vector3(side * 25.4, 3.0, z), rotY: rot, scale: 1.25 });
         }
@@ -202,10 +219,44 @@ class MysticCaverns {
     for (let x of [-22, -18, -14, -10, -6, 6, 10, 14, 18, 22]) {
       wallsArched.push({ pos: new THREE.Vector3(x, 0, 248), rotY: 0, sx: 1.0, sy: 1.7, sz: 1.0 });
     }
+    this.obstacles.push(
+      { type: 'box', minX: -26, maxX: -4.1, minZ: 247.2, maxZ: 248.8 },
+      { type: 'box', minX: 4.1, maxX: 26, minZ: 247.2, maxZ: 248.8 }
+    );
     window.worldAssets.spawnModel('dungeon/wall_doorway.glb', this.group, {
       pos: new THREE.Vector3(0, 0, 248),
-      scale: { x: 2.2, y: 1.8, z: 1.5 }
+      scale: { x: 2.2, y: 1.8, z: 1.5 },
+      onLoad: (m) => {
+        const door = m.getObjectByName('wall_doorway_door');
+        if (door) door.rotation.y = Math.PI * 0.55; // Wide open Sanctum gate!
+      }
     });
+
+    // Architectural Corner Joins, Columns, Rubble & Lit Table Candles (Unused CC0 KayKit assets!)
+    const corners = [
+      { pos: new THREE.Vector3(-15.5, 0, 204), rotY: 0, scale: 1.6 },
+      { pos: new THREE.Vector3(15.5, 0, 204), rotY: -Math.PI / 2, scale: 1.6 },
+      { pos: new THREE.Vector3(-26.5, 0, 248), rotY: Math.PI / 2, scale: 1.6 },
+      { pos: new THREE.Vector3(26.5, 0, 248), rotY: Math.PI, scale: 1.6 }
+    ];
+    const columns = [
+      { pos: new THREE.Vector3(-8, 0.08, 182), rotY: 0, scale: 1.6 },
+      { pos: new THREE.Vector3(8, 0.08, 182), rotY: 0, scale: 1.6 },
+      { pos: new THREE.Vector3(-8, 0.08, 198), rotY: 0, scale: 1.6 },
+      { pos: new THREE.Vector3(8, 0.08, 198), rotY: 0, scale: 1.6 }
+    ];
+    columns.forEach(col => this.obstacles.push({ type: 'circle', x: col.pos.x, z: col.pos.z, radius: 0.7 }));
+
+    const rubbles = [
+      { pos: new THREE.Vector3(-22, 0.08, 242), rotY: 0.5, scale: 0.85 },
+      { pos: new THREE.Vector3(22, 0.08, 209), rotY: -0.7, scale: 0.85 }
+    ];
+    const candles = [
+      { pos: new THREE.Vector3(18, 1.9, 223.2), rotY: 0, scale: 0.9 },
+      { pos: new THREE.Vector3(18, 1.9, 224.8), rotY: 0.8, scale: 0.9 },
+      { pos: new THREE.Vector3(-1.0, 1.32, 268), rotY: 0, scale: 1.0 },
+      { pos: new THREE.Vector3(1.0, 1.32, 268), rotY: 0.5, scale: 1.0 }
+    ];
 
     // 4. Grand Circular Perimeter Columns & Royal Banners in Boss Sanctum (Center (0, 268), Radius 19.5m)
     for (let i = 0; i < 12; i++) {
@@ -252,12 +303,26 @@ class MysticCaverns {
     window.worldAssets.spawnInstanced('dungeon/wall_arched.glb', wallsArched, this.group);
     window.worldAssets.spawnInstanced('dungeon/wall_pillar.glb', wallsPillar, this.group);
     window.worldAssets.spawnInstanced('dungeon/wall_broken.glb', wallsBroken, this.group);
+    window.worldAssets.spawnInstanced('dungeon/wall_gated.glb', wallsGated, this.group);
+    window.worldAssets.spawnInstanced('dungeon/wall_window_gated.glb', wallsWindow, this.group);
+    window.worldAssets.spawnInstanced('dungeon/wall_corner.glb', corners, this.group);
+    window.worldAssets.spawnInstanced('dungeon/column.glb', columns, this.group);
+    window.worldAssets.spawnInstanced('dungeon/rubble_large.glb', rubbles, this.group);
+    window.worldAssets.spawnInstanced('dungeon/candle_lit.glb', candles, this.group, { castShadow: false });
     window.worldAssets.spawnInstanced('dungeon/pillar_decorated.glb', pillarsDecor, this.group);
     window.worldAssets.spawnInstanced('dungeon/torch_lit.glb', torchesLit, this.group, { castShadow: false });
     window.worldAssets.spawnInstanced('dungeon/torch_mounted.glb', torchesMounted, this.group, { castShadow: false });
     window.worldAssets.spawnInstanced('dungeon/banner_blue.glb', banners, this.group);
     window.worldAssets.spawnInstanced('dungeon/crates_stacked.glb', crates, this.group);
     window.worldAssets.spawnInstanced('dungeon/barrel_decorated.glb', barrels, this.group);
+    crates.forEach(c => this.obstacles.push({ type: 'circle', x: c.pos.x, z: c.pos.z, radius: 1.1 }));
+    barrels.forEach(b => this.obstacles.push({ type: 'circle', x: b.pos.x, z: b.pos.z, radius: 1.0 }));
+    pillarsDecor.forEach(p => this.obstacles.push({ type: 'circle', x: p.pos.x, z: p.pos.z, radius: 1.1 }));
+    this.obstacles.push({ type: 'box', minX: 16.5, maxX: 19.5, minZ: 221.8, maxZ: 226.2 });
+  }
+
+  getCollisionObstacles() {
+    return this.obstacles || [];
   }
 
   buildCrystalsAndRails() {

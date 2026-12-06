@@ -104,6 +104,36 @@ class QuestSystem {
         goldReward: 220,
         potionReward: 4,
         status: 'AVAILABLE'
+      },
+      windmill_slime_purge: {
+        id: 'windmill_slime_purge',
+        title: "🌾 Miller's Meadow Pest Control",
+        rankTag: 'SIDE QUEST',
+        badge: '🌾 OUTPOST',
+        desc: 'Help Miller Thomas protect the Windmill Farm grain stores by clearing 4 Slimes around Whispering Meadows.',
+        targetMonster: 'Slime',
+        targetCount: 4,
+        currentCount: 0,
+        expReward: 90,
+        goldReward: 65,
+        potionReward: 2,
+        status: 'AVAILABLE',
+        giverNpc: 'Miller Thomas'
+      },
+      citadel_scout_hunt: {
+        id: 'citadel_scout_hunt',
+        title: '🏹 Citadel Pass Security',
+        rankTag: 'SIDE QUEST',
+        badge: '⛰️ FRONTIER',
+        desc: 'Assist Ranger Kaelen near the Caverns Gatehouse by defeating 3 hostile fiends guarding Silverstream Pass.',
+        targetMonster: 'Goblin',
+        targetCount: 3,
+        currentCount: 0,
+        expReward: 210,
+        goldReward: 140,
+        potionReward: 3,
+        status: 'AVAILABLE',
+        giverNpc: 'Ranger Kaelen'
       }
     };
   }
@@ -129,8 +159,10 @@ class QuestSystem {
 
     const q = this.activeQuest;
     let match = false;
+    const mName = (monster && monster.name ? monster.name : '').toLowerCase();
+    const tName = (q.targetMonster || '').toLowerCase();
 
-    if (monster.name.includes(q.targetMonster) || (q.targetMonster === 'Azure Slime' && monster.name.includes('Slime'))) {
+    if (mName.includes(tName) || (tName === 'azure slime' && mName.includes('slime'))) {
       match = true;
     }
 

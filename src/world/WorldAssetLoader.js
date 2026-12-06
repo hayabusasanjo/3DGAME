@@ -95,6 +95,13 @@ class WorldAssetLoader {
           }
         });
       }
+      if (options.hideChildNames && Array.isArray(options.hideChildNames)) {
+        clone.traverse((c) => {
+          if (options.hideChildNames.includes(c.name)) {
+            c.visible = false;
+          }
+        });
+      }
       if (parent) parent.add(clone);
       if (options.onLoad) options.onLoad(clone);
       return clone;
@@ -273,7 +280,7 @@ class WorldAssetLoader {
       scale: 0.78,
       onLoad: (loaded) => {
         fallback.visible = false;
-        loaded.position.y = 0.12;
+        loaded.position.y = 0.0;
       }
     });
 

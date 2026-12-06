@@ -128,10 +128,10 @@ class MobileControls {
           position: absolute;
           bottom: 12px;
           right: 12px;
-          width: 250px;
+          width: 260px;
           height: 240px;
           pointer-events: none;
-          z-index: 70;
+          z-index: 75;
         }
 
         .m-btn {
@@ -144,7 +144,8 @@ class MobileControls {
           color: white;
           font-family: 'Segoe UI', -apple-system, sans-serif;
           font-weight: 800;
-          pointer-events: auto;
+          pointer-events: auto !important;
+          z-index: 76;
           touch-action: manipulation;
           box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
           transition: transform 0.08s ease, filter 0.08s ease;
@@ -152,6 +153,9 @@ class MobileControls {
           user-select: none;
           -webkit-user-select: none;
           cursor: pointer;
+        }
+        .m-btn > * {
+          pointer-events: none;
         }
         .m-btn:active, .m-btn.pressed {
           transform: scale(0.88);
@@ -250,7 +254,7 @@ class MobileControls {
         }
         #m-btn-bag .m-btn-icon { font-size: 17px; }
 
-        /* 8. Talk / Interact Button (E) */
+        /* 8. Talk / Interact Button (E) - dynamic label updated by HUD */
         #m-btn-interact {
           bottom: 12px;
           right: 154px;
@@ -261,6 +265,18 @@ class MobileControls {
           box-shadow: 0 0 14px rgba(56, 189, 248, 0.6);
         }
         #m-btn-interact .m-btn-icon { font-size: 19px; }
+
+        /* 9. Dodge Roll Button (V) - cleanly left of Bag with zero overlap */
+        #m-btn-dodge {
+          bottom: 74px;
+          right: 194px;
+          width: 46px;
+          height: 46px;
+          background: radial-gradient(circle at 35% 35%, #06b6d4, #0e7490);
+          border-color: #a5f3fc;
+          box-shadow: 0 0 12px rgba(6, 182, 212, 0.6);
+        }
+        #m-btn-dodge .m-btn-icon { font-size: 17px; }
 
         /* Camera Swipe Touch Zone (Upper & Middle Screen only, safe from buttons & minimap!) */
         #mobile-camera-zone {
@@ -318,8 +334,12 @@ class MobileControls {
           <span class="m-btn-lbl">BAG</span>
         </button>
         <button class="m-btn" id="m-btn-interact" title="Talk / Interact (E)">
-          <span class="m-btn-icon">💬</span>
-          <span class="m-btn-lbl">TALK</span>
+          <span class="m-btn-icon" id="m-btn-interact-icon">💬</span>
+          <span class="m-btn-lbl" id="m-btn-interact-lbl">TALK</span>
+        </button>
+        <button class="m-btn" id="m-btn-dodge" title="Dodge Roll (V)">
+          <span class="m-btn-icon">💨</span>
+          <span class="m-btn-lbl">DODGE</span>
         </button>
       </div>
     `;
@@ -581,6 +601,11 @@ class MobileControls {
     // Talk / Interact (E)
     bindButton('m-btn-interact', () => {
       if (this.playerController) this.playerController.interact();
+    });
+
+    // Dodge Roll (V)
+    bindButton('m-btn-dodge', () => {
+      if (this.playerController && this.playerController.dodge) this.playerController.dodge();
     });
   }
 

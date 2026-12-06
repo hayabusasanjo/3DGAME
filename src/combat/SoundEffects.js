@@ -59,6 +59,14 @@ class SoundFX {
     }
   }
 
+  playSwordSlash() {
+    this.playAttack('slash');
+  }
+
+  playCoin() {
+    this.playLoot();
+  }
+
   // 2. Punch / Monster Hit Impact
   playHit(isCrit = false) {
     this.init();
@@ -404,7 +412,7 @@ class SoundFX {
   }
 
   // ==========================================
-  // PROCEDURAL ANIME RPG BGM ENGINE
+  // LAYERED MULTI-VOICE ANIME RPG BGM ENGINE
   // ==========================================
   initBGM() {
     if (this.bgmTimer) return;
@@ -413,12 +421,28 @@ class SoundFX {
     this.isBgmPlaying = false;
     this.stepIndex = 0;
 
-    // Harmonious Fantasy Chords & Melody Sequences
+    // Lead melody + warm bass root per Fantasy Biome
     this.bgmPatterns = {
-      town: [261.63, 329.63, 392.00, 523.25, 440.00, 392.00, 329.63, 293.66], // C major town theme
-      plains: [220.00, 261.63, 329.63, 440.00, 392.00, 329.63, 261.63, 196.00], // A minor heroic meadow
-      dungeon: [146.83, 174.61, 220.00, 277.18, 220.00, 174.61, 146.83, 110.00], // D minor eerie caverns
-      boss: [110.00, 130.81, 146.83, 164.81, 196.00, 220.00, 261.63, 293.66] // Driving combat tempo
+      town: {
+        melody: [523.25, 659.25, 783.99, 659.25, 587.33, 659.25, 523.25, 392.00],
+        bass: [130.81, 130.81, 164.81, 164.81, 174.61, 174.61, 196.00, 196.00],
+        wave: 'triangle', tempo: 460
+      },
+      plains: {
+        melody: [440.00, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00],
+        bass: [110.00, 110.00, 130.81, 130.81, 146.83, 146.83, 164.81, 164.81],
+        wave: 'triangle', tempo: 400
+      },
+      dungeon: {
+        melody: [293.66, 349.23, 440.00, 554.37, 440.00, 349.23, 293.66, 220.00],
+        bass: [73.42, 73.42, 87.31, 87.31, 98.00, 98.00, 110.00, 110.00],
+        wave: 'sine', tempo: 480
+      },
+      boss: {
+        melody: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
+        bass: [55.00, 55.00, 65.41, 65.41, 73.42, 73.42, 82.41, 82.41],
+        wave: 'sawtooth', tempo: 300
+      }
     };
   }
 
@@ -429,28 +453,43 @@ class SoundFX {
     if (this.isBgmPlaying) return;
     this.isBgmPlaying = true;
 
-    this.bgmTimer = setInterval(() => {
-      if (!this.isBgmPlaying || !this.ctx || this.bgmVolume <= 0.01) return;
-      const pattern = this.bgmPatterns[this.currentTrack] || this.bgmPatterns.town;
-      const noteFreq = pattern[this.stepIndex % pattern.length];
-      this.stepIndex++;
+    const tick = () => {
+      if (!this.isBgmPlaying) return;
+      const tr = this.bgmPatterns[this.currentTrack] || this.bgmPatterns.town;
+      if (this.ctx && this.bgmVolume > 0.01) {
+        const i = this.stepIndex % tr.melody.length;
+        this.stepIndex++;
+        const t = this.ctx.currentTime;
 
-      const t = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
+        // Soft filtered melody voice
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = tr.wave;
+        osc.frequency.setValueAtTime(tr.melody[i], t);
+        gain.gain.setValueAtTime(this.bgmVolume * 0.22, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + (tr.tempo / 1000) * 0.9);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + (tr.tempo / 1000));
 
-      osc.type = this.currentTrack === 'boss' ? 'sawtooth' : 'sine';
-      osc.frequency.setValueAtTime(noteFreq, t);
-
-      const noteDuration = this.currentTrack === 'boss' ? 0.22 : 0.45;
-      gain.gain.setValueAtTime(this.bgmVolume * 0.35, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + noteDuration);
-
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + noteDuration + 0.05);
-    }, 420);
+        // Warm sub-octave bass chord pulse every 2 beats
+        if (i % 2 === 0) {
+          const bass = this.ctx.createOscillator();
+          const bGain = this.ctx.createGain();
+          bass.type = 'sine';
+          bass.frequency.setValueAtTime(tr.bass[i], t);
+          bGain.gain.setValueAtTime(this.bgmVolume * 0.28, t);
+          bGain.gain.exponentialRampToValueAtTime(0.001, t + (tr.tempo / 1000) * 1.8);
+          bass.connect(bGain);
+          bGain.connect(this.ctx.destination);
+          bass.start(t);
+          bass.stop(t + (tr.tempo / 1000) * 1.9);
+        }
+      }
+      this.bgmTimer = setTimeout(tick, tr.tempo);
+    };
+    tick();
   }
 
   // Food & Beverage Eating Sound
@@ -507,6 +546,7 @@ class SoundFX {
   stopBGM() {
     this.isBgmPlaying = false;
     if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }

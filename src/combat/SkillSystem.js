@@ -142,7 +142,7 @@ class SkillSystem {
     const pPos = this.playerController.position;
     const pRotY = this.playerController.rotationY;
     const forward = new THREE.Vector3(Math.sin(pRotY), 0, Math.cos(pRotY)).normalize();
-    const atk = this.combatSystem.attackPower;
+    const atk = this.combatSystem.getTotalAtk ? this.combatSystem.getTotalAtk() : this.combatSystem.attackPower;
 
     // Broadcast skill cast to multiplayer peers!
     if (window.multiplayerSystem && window.multiplayerSystem.isConnected) {
@@ -184,7 +184,8 @@ class SkillSystem {
       case 'berserker_warcry': {
         if (window.soundFX) window.soundFX.playWarcry();
         this.buffTimer = 6.0;
-        this.combatSystem.attackPower = Math.round(atk * 1.5);
+        // Preserve level-up and forged upgrades via non-destructive tempBuffAtk!
+        this.combatSystem.tempBuffAtk = Math.round(atk * 0.5);
         this.spawnWarcryVFX(pPos);
         break;
       }
@@ -200,12 +201,20 @@ class SkillSystem {
       case 'shadow_dash': {
         if (window.soundFX) window.soundFX.playAttack('spell');
         this.spawnShadowDashVFX(pPos);
-        // Teleport player 6 meters forward
-        this.playerController.position.addScaledVector(forward, 6.0);
-        this.playerController.position.y = this.playerController.getGroundHeight(
-          this.playerController.position.x,
-          this.playerController.position.z
-        );
+        const prevX = this.playerController.position.x;
+        const prevZ = this.playerController.position.z;
+        // Step incrementally so dash cannot tunnel through walls or buildings!
+        for (let step = 0; step < 4; step++) {
+          const sx = this.playerController.position.x;
+          const sz = this.playerController.position.z;
+          this.playerController.position.addScaledVector(forward, 1.5);
+          const gy = this.playerController.getGroundHeight(this.playerController.position.x, this.playerController.position.z);
+          this.playerController.position.y = Math.max(this.playerController.position.y, gy);
+          this.playerController.resolveCollisions(sx, sz, gy);
+          if (this.playerController.clampToWorldBounds) {
+            this.playerController.clampToWorldBounds(prevX, sz);
+          }
+        }
         break;
       }
       case 'savage_flurry': {
@@ -224,6 +233,9 @@ class SkillSystem {
         m.takeDamage(damage, true, centerPos);
       }
     });
+    if (this.combatSystem.hitExtrasInArea) {
+      this.combatSystem.hitExtrasInArea(centerPos, radius, damage, true);
+    }
   }
 
   hitConeEnemies(pPos, forward, range, damage, stun = false) {
@@ -242,6 +254,9 @@ class SkillSystem {
         }
       }
     });
+    if (this.combatSystem.hitExtrasInArea) {
+      this.combatSystem.hitExtrasInArea(pPos, range, damage, true);
+    }
   }
 
   // --- 3D Visual Effects ---
@@ -368,12 +383,11 @@ class SkillSystem {
     if (this.cooldowns.Q > 0) this.cooldowns.Q = Math.max(0, this.cooldowns.Q - delta);
     if (this.cooldowns.E > 0) this.cooldowns.E = Math.max(0, this.cooldowns.E - delta);
 
-    // 2. Tick Berserker Buff
+    // 2. Tick Berserker Buff cleanly without erasing upgrades!
     if (this.buffTimer > 0) {
       this.buffTimer -= delta;
       if (this.buffTimer <= 0) {
-        // Reset base attack power for race
-        this.combatSystem.setRace(this.race);
+        this.combatSystem.tempBuffAtk = 0;
       }
     }
 

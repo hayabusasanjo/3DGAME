@@ -20,6 +20,11 @@ class PlayerController {
     this.currentSeat = null;
     this.isSleeping = false;
     this.currentBed = null;
+    this.dodgeCooldown = 0;
+    this.dodgeTimer = 0;
+    this.dodgeDir = new THREE.Vector3();
+    this.isDodgeInvuln = false;
+    this.shakeAmplitude = 0;
 
     // Over-the-Shoulder Heroic Camera Settings
     this.cameraYaw = 0;
@@ -110,6 +115,11 @@ class PlayerController {
 
   setSkillSystem(skillSystem) {
     this.skillSystem = skillSystem;
+  }
+
+  addObstacles(list) {
+    if (!Array.isArray(list)) return;
+    this.obstacles.push(...list);
   }
 
   initObstacles() {
@@ -342,6 +352,10 @@ class PlayerController {
           this.interact();
           break;
         }
+        case 'KeyV': {
+          this.dodge();
+          break;
+        }
       }
     });
 
@@ -443,7 +457,7 @@ class PlayerController {
       (hud && (hud.isNearNpc || hud.isNearBoard || hud.isNearBlacksmith ||
                hud.isNearGuard || hud.isNearAlchemist || hud.isNearBarkeep ||
                hud.isNearVillagerArthur || hud.isNearVillagerAria || hud.isNearVillagerTom || hud.isNearWaystone ||
-               hud.nearbyChair || hud.nearbyBed || hud.nearbyChest));
+               hud.nearbyChair || hud.nearbyBed || hud.nearbyChest || hud.nearbyOutpostNPC));
     if (canInteractWithTarget) {
       if (this.onInteract) this.onInteract();
     } else if (this.skillSystem) {
@@ -451,6 +465,43 @@ class PlayerController {
     } else if (this.onInteract) {
       this.onInteract();
     }
+  }
+
+  dodge() {
+    if (this.dodgeCooldown > 0 || this.isSitting || this.isSleeping) return false;
+    this.dodgeCooldown = 1.6;
+    this.dodgeTimer = 0.28;
+    this.isDodgeInvuln = true;
+
+    const moveInput = new THREE.Vector3();
+    if (this.keys.w) moveInput.z -= 1;
+    if (this.keys.s) moveInput.z += 1;
+    if (this.keys.a) moveInput.x -= 1;
+    if (this.keys.d) moveInput.x += 1;
+    if (this.joystickInput && (Math.abs(this.joystickInput.x) > 0.05 || Math.abs(this.joystickInput.y) > 0.05)) {
+      moveInput.x = this.joystickInput.x;
+      moveInput.z = this.joystickInput.y;
+    }
+
+    if (moveInput.lengthSq() > 0.01) {
+      moveInput.normalize();
+      this.dodgeDir.set(
+        moveInput.x * Math.cos(this.cameraYaw) + moveInput.z * Math.sin(this.cameraYaw),
+        0,
+        -moveInput.x * Math.sin(this.cameraYaw) + moveInput.z * Math.cos(this.cameraYaw)
+      ).normalize();
+    } else {
+      this.dodgeDir.set(Math.sin(this.rotationY), 0, Math.cos(this.rotationY)).normalize();
+    }
+
+    if (window.soundFX) window.soundFX.playAttack('spell');
+    if (window.combatSystem && window.combatSystem.damageSystem) {
+      window.combatSystem.damageSystem.spawnHitSparks(this.position, 0xe0f2fe);
+    }
+    if (window.multiplayerSystem && window.multiplayerSystem.isConnected) {
+      window.multiplayerSystem.sendPlayerAction('dodge', {});
+    }
+    return true;
   }
 
   jump() {
@@ -567,6 +618,11 @@ class PlayerController {
     if (!this.isSleeping) return;
     this.isSleeping = false;
     this.currentBed = null;
+    this.dodgeCooldown = 0;
+    this.dodgeTimer = 0;
+    this.dodgeDir = new THREE.Vector3();
+    this.isDodgeInvuln = false;
+    this.shakeAmplitude = 0;
 
     if (this.characterLoader && this.characterLoader.actions) {
       if (this.characterLoader.actions['Lie_Idle']) this.characterLoader.actions['Lie_Idle'].stop();
@@ -756,6 +812,14 @@ class PlayerController {
     const prevX = this.position.x;
     const prevZ = this.position.z;
 
+    if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - delta);
+    if (this.dodgeTimer > 0) {
+      this.dodgeTimer -= delta;
+      this.velocity.x = this.dodgeDir.x * 16.5;
+      this.velocity.z = this.dodgeDir.z * 16.5;
+      if (this.dodgeTimer <= 0) this.isDodgeInvuln = false;
+    }
+
     // 2. Physics: Move Horizontal & Apply Gravity
     this.velocity.y += this.gravity * delta;
     this.position.x += this.velocity.x * delta;
@@ -778,77 +842,7 @@ class PlayerController {
     this.resolveCollisions(prevX, prevZ, groundY);
 
     // 5. Expanded Open-World & Multi-Room Citadel Dungeon Bounds
-    const bounds = window.WorldMapConfig ? window.WorldMapConfig.WORLD_BOUNDS : {
-      openMinX: -165, openMaxX: 165, dungeonGateZ: 170, dungeonMinZ: 172, dungeonMaxZ: 288
-    };
-    const isInsideDoorwayX = Math.abs(this.position.x) <= 4.0;
-
-    if (prevZ < bounds.dungeonGateZ && this.position.z >= bounds.dungeonGateZ) {
-      if (!isInsideDoorwayX) {
-        this.position.z = bounds.dungeonGateZ; // Solid Citadel Mountain Wall
-      }
-    } else if (prevZ >= bounds.dungeonMinZ && this.position.z < bounds.dungeonMinZ) {
-      if (!isInsideDoorwayX) {
-        this.position.z = bounds.dungeonMinZ; // Interior Caverns Wall
-      }
-    }
-
-    if (this.position.z >= bounds.dungeonMinZ) {
-      // INSIDE MYSTIC CRYSTAL CAVERNS (Multi-Room Subterranean Citadel)
-      if (this.position.z < 204) {
-        // Room 1: Citadel Vestibule
-        this.position.x = Math.max(-14.5, Math.min(14.5, this.position.x));
-      } else if (this.position.z <= 248) {
-        // Room 2: Twin Alcove Crystal Crossing (Wide chamber!)
-        this.position.x = Math.max(-25.5, Math.min(25.5, this.position.x));
-      } else {
-        // Room 3: Obsidian Boss Sanctum (Circular arena centered at 0, 268)
-        const dx = this.position.x;
-        const dz = this.position.z - 268;
-        const maxRad = 18.5;
-        if (dx * dx + dz * dz > maxRad * maxRad && this.position.z > 252) {
-          const ang = Math.atan2(dz, dx);
-          this.position.x = Math.cos(ang) * maxRad;
-          this.position.z = 268 + Math.sin(ang) * maxRad;
-        } else {
-          this.position.x = Math.max(-15.5, Math.min(15.5, this.position.x));
-        }
-      }
-      this.position.z = Math.min(bounds.dungeonMaxZ, this.position.z);
-
-      if (this.position.z < bounds.dungeonMinZ && !isInsideDoorwayX) {
-        this.position.z = bounds.dungeonMinZ;
-      }
-    } else if (this.position.z > 14.5) {
-      // In Expanded Open World Kingdom (South Meadows, West Mistwood, East Canyon, South Highlands)
-      this.position.x = Math.max(bounds.openMinX, Math.min(bounds.openMaxX, this.position.x));
-
-      if (this.position.z > bounds.dungeonGateZ && !isInsideDoorwayX) {
-        this.position.z = bounds.dungeonGateZ;
-      }
-
-      // Outer Capital City Curtain Wall protection (allows entry only through South Gate corridor |x| <= 1.9)
-      if (this.position.z < 14.8 && Math.abs(this.position.x) > 1.9 && Math.abs(this.position.x) <= 24.5) {
-        this.position.z = 14.8;
-      }
-    } else if (this.position.z < -9.8 && Math.abs(this.position.x) < 6.8) {
-      // INSIDE GRAND GUILD HALL!
-      this.position.x = Math.max(-6.4, Math.min(6.4, this.position.x));
-      this.position.z = Math.max(-23.4, Math.min(-9.9, this.position.z));
-    } else {
-      // In Capital Town Plaza
-      const inGateCorridor = Math.abs(this.position.x) <= 1.9 && this.position.z >= 12.0;
-      const inGuildCorridor = Math.abs(this.position.x) <= 1.6 && this.position.z <= -9.2;
-
-      if (!inGateCorridor && !inGuildCorridor) {
-        const distFromCenter = Math.sqrt(this.position.x * this.position.x + this.position.z * this.position.z);
-        if (distFromCenter > 22.0) {
-          const angle = Math.atan2(this.position.z, this.position.x);
-          this.position.x = Math.cos(angle) * 22.0;
-          this.position.z = Math.sin(angle) * 22.0;
-        }
-      }
-    }
+    this.clampToWorldBounds(prevX, prevZ);
 
     // 6. Apply Position to Character Root Container (Elevated on Mount Saddle when riding)
     const isRiding = this.isRidingMount || (window.gameMount && window.gameMount.isMounted);
@@ -965,10 +959,77 @@ class PlayerController {
     const camGroundY = this.getGroundHeight(cx, cz);
     const safeCy = Math.max(cy, camGroundY + 0.65);
 
-    // Smooth camera spring-arm interpolation (Calm Steadicam gimbal feel)
+    // Smooth camera spring-arm interpolation (Calm Steadicam gimbal feel + subtle combat shake)
     const lerpRate = indoor ? 10.0 : 7.5;
     this.camera.position.lerp(new THREE.Vector3(cx, safeCy, cz), lerpRate * delta);
+    if (this.shakeAmplitude > 0) {
+      this.camera.position.x += (Math.random() - 0.5) * this.shakeAmplitude;
+      this.camera.position.y += (Math.random() - 0.5) * this.shakeAmplitude * 0.7;
+    }
     this.camera.lookAt(this.position.x, targetY, this.position.z);
+  }
+
+  clampToWorldBounds(prevX = 0, prevZ = 0) {
+    const bounds = window.WorldMapConfig ? window.WorldMapConfig.WORLD_BOUNDS : {
+      openMinX: -165, openMaxX: 165, dungeonGateZ: 170, dungeonMinZ: 172, dungeonMaxZ: 288
+    };
+    const isInsideDoorwayX = Math.abs(this.position.x) <= 4.0;
+
+    if (prevZ < bounds.dungeonGateZ && this.position.z >= bounds.dungeonGateZ && !isInsideDoorwayX) {
+      this.position.z = bounds.dungeonGateZ;
+    } else if (prevZ >= bounds.dungeonMinZ && this.position.z < bounds.dungeonMinZ && !isInsideDoorwayX) {
+      this.position.z = bounds.dungeonMinZ;
+    }
+
+    if (this.position.z >= bounds.dungeonMinZ) {
+      if (this.position.z < 204) {
+        this.position.x = Math.max(-14.5, Math.min(14.5, this.position.x));
+      } else if (this.position.z <= 248) {
+        this.position.x = Math.max(-25.5, Math.min(25.5, this.position.x));
+      } else {
+        const dx = this.position.x;
+        const dz = this.position.z - 268;
+        const maxRad = 18.5;
+        if (dx * dx + dz * dz > maxRad * maxRad && this.position.z > 252) {
+          const ang = Math.atan2(dz, dx);
+          this.position.x = Math.cos(ang) * maxRad;
+          this.position.z = 268 + Math.sin(ang) * maxRad;
+        } else {
+          this.position.x = Math.max(-15.5, Math.min(15.5, this.position.x));
+        }
+      }
+      this.position.z = Math.min(bounds.dungeonMaxZ, this.position.z);
+      if (this.position.z < bounds.dungeonMinZ && !isInsideDoorwayX) {
+        this.position.z = bounds.dungeonMinZ;
+      }
+      return;
+    }
+
+    // Prevent crossing North open-world mountain barrier into Plaza teleport trap outside gate corridor!
+    if (prevZ > 14.5 && Math.abs(this.position.x) > 1.9 && this.position.z <= 14.8) {
+      this.position.z = 14.85;
+    }
+
+    if (this.position.z > 14.5) {
+      this.position.x = Math.max(bounds.openMinX, Math.min(bounds.openMaxX, this.position.x));
+      if (this.position.z > bounds.dungeonGateZ && !isInsideDoorwayX) {
+        this.position.z = bounds.dungeonGateZ;
+      }
+    } else if (this.position.z < -9.8 && Math.abs(this.position.x) < 6.8) {
+      this.position.x = Math.max(-6.4, Math.min(6.4, this.position.x));
+      this.position.z = Math.max(-23.4, Math.min(-9.9, this.position.z));
+    } else {
+      const inGateCorridor = Math.abs(this.position.x) <= 1.9 && this.position.z >= 12.0;
+      const inGuildCorridor = Math.abs(this.position.x) <= 1.6 && this.position.z <= -9.2;
+      if (!inGateCorridor && !inGuildCorridor) {
+        const distFromCenter = Math.sqrt(this.position.x * this.position.x + this.position.z * this.position.z);
+        if (distFromCenter > 22.0) {
+          const angle = Math.atan2(this.position.z, this.position.x);
+          this.position.x = Math.cos(angle) * 22.0;
+          this.position.z = Math.sin(angle) * 22.0;
+        }
+      }
+    }
   }
 }
 

@@ -1100,6 +1100,23 @@ class StarterTown {
     crate.position.set(-0.6, 1.05, 0);
     stall.add(crate);
 
+    // Upgrade seamlessly with CC0 Kenney Fantasy Town Stall GLB
+    if (window.worldAssets) {
+      const modelRel = awningColor === 0xef4444 ? 'town/stall_red.glb' : 'town/stall_green.glb';
+      window.worldAssets.spawnModel(modelRel, stall, {
+        pos: new THREE.Vector3(0, 0.06, 0),
+        scale: { x: 2.9, y: 2.3, z: 2.1 },
+        onLoad: () => {
+          table.visible = false;
+          awning.visible = false;
+          crate.visible = false;
+          stall.children.forEach(c => {
+            if (c.geometry && c.geometry.type === 'CylinderGeometry') c.visible = false;
+          });
+        }
+      });
+    }
+
     this.townGroup.add(stall);
   }
 
@@ -1139,6 +1156,22 @@ class StarterTown {
 
     // City Gate Guards: Captain Alden & Guard Vance (3D Animated Knight models loaded in loadAnimatedNPCs)
     this.guardPosition = new THREE.Vector3(0, 0.05, 14.8);
+
+    // Upgrade South Gate Battlements with CC0 Castle Wall Gate & Royal Banners
+    if (window.worldAssets) {
+      window.worldAssets.spawnModel('castle/wall_gate.glb', gate, {
+        pos: new THREE.Vector3(0, 0.05, 0),
+        rotY: Math.PI / 2,
+        scale: { x: 2.6, y: 4.3, z: 7.6 }
+      });
+      for (const bx of [-2.4, 2.4]) {
+        window.worldAssets.spawnModel('castle/flag_banner.glb', gate, {
+          pos: new THREE.Vector3(bx, 4.5, 0),
+          rotY: Math.PI / 2,
+          scale: 1.5
+        });
+      }
+    }
 
     this.townGroup.add(gate);
   }
@@ -1203,6 +1236,17 @@ class StarterTown {
     light.position.y = 2.8;
     lamp.add(light);
     this.lampLights.push(light);
+
+    if (window.worldAssets) {
+      window.worldAssets.spawnModel('town/lantern.glb', lamp, {
+        pos: new THREE.Vector3(0, 0.05, 0),
+        scale: 2.1,
+        onLoad: () => {
+          post.visible = false;
+          lantern.visible = false;
+        }
+      });
+    }
 
     this.townGroup.add(lamp);
   }
@@ -1403,17 +1447,31 @@ class StarterTown {
           return;
         }
 
-        // 1. Scan for threat monsters across the gate perimeter (z: 13.0 to 48.0, |x| <= 22.0)
+        // 1. Scan for threat monsters & active Siege Raiders across the gate perimeter
         let threatMonster = null;
         let minThreatDist = 28.0;
+        const cs = window.combatSystem || window.gameCombat;
 
-        if (window.gameCombat && window.gameCombat.monsters) {
-          for (let m of window.gameCombat.monsters) {
+        if (cs && cs.siegeRaiders && cs.siegeRaiders.size > 0) {
+          cs.siegeRaiders.forEach(m => {
+            if (!m.isDead) {
+              const d = container.position.distanceTo(m.position);
+              if (d < minThreatDist) {
+                minThreatDist = d;
+                threatMonster = m;
+                threatMonster._isSiege = true;
+              }
+            }
+          });
+        }
+        if (!threatMonster && cs && cs.monsters) {
+          for (let m of cs.monsters) {
             if (!m.isDead && m.position.z >= 13.0 && m.position.z <= 48.0 && Math.abs(m.position.x) <= 22.0) {
               const d = container.position.distanceTo(m.position);
               if (d < minThreatDist) {
                 minThreatDist = d;
                 threatMonster = m;
+                threatMonster._isSiege = false;
               }
             }
           }
@@ -1453,8 +1511,12 @@ class StarterTown {
                 }, 550);
               }
 
-              threatMonster.takeDamage(60, false, container.position);
-              if (window.soundFX) window.soundFX.playSwordSlash();
+              if (threatMonster._isSiege && window.multiplayerSystem && window.multiplayerSystem.sendSiegeDamage) {
+                window.multiplayerSystem.sendSiegeDamage(threatMonster.id, 60, false);
+              } else if (!threatMonster._isSiege) {
+                threatMonster.takeDamage(60, false, container.position);
+              }
+              if (window.soundFX && window.soundFX.playAttack) window.soundFX.playAttack('slash');
               if (window.gameHUD && (!ud.lastShoutTime || performance.now() - ud.lastShoutTime > 6000)) {
                 ud.lastShoutTime = performance.now();
                 const guardName = ud.id === 'guard_alden' ? 'Captain Alden' : 'Guard Vance';

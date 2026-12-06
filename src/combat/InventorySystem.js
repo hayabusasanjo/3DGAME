@@ -14,6 +14,8 @@ class InventorySystem {
       cape: null,
       ring: null
     };
+    this._appliedBonusHp = 0;
+    this._appliedBonusMp = 0;
 
     // 3D Visual Mesh Containers attached to character
     this.visualMeshes = {
@@ -122,6 +124,30 @@ class InventorySystem {
     });
   }
 
+  addItem(item) {
+    if (!item) return false;
+    if (!this.bag) this.bag = [];
+
+    // Stack matching consumables cleanly
+    if (item.type === 'food') {
+      const existing = this.bag.find(b => b.type === 'food' && (b.id === item.id || b.name === item.name));
+      if (existing) {
+        existing.count = (existing.count || 1) + (item.count || 1);
+        if (window.gameHUD && window.gameHUD.updateInventoryUI) window.gameHUD.updateInventoryUI();
+        return true;
+      }
+    }
+
+    if (this.bag.length >= 16) {
+      if (window.gameHUD) window.gameHUD.showSimpleToast('🎒 Inventory bag is full (16/16)!');
+      return false;
+    }
+
+    this.bag.push({ ...item, count: item.count || 1 });
+    if (window.gameHUD && window.gameHUD.updateInventoryUI) window.gameHUD.updateInventoryUI();
+    return true;
+  }
+
   equipItem(item) {
     if (!item || !item.slot) return false;
     const slot = item.slot;
@@ -185,21 +211,35 @@ class InventorySystem {
     this.totalBonusHp = bonusHp;
     this.totalBonusMp = bonusMp;
 
-    // Apply to combat system stats
+    // Apply to combat system stats (including HP and MP gear bonuses!)
     if (this.combatSystem) {
       this.combatSystem.defensePower = 5 + bonusDef;
       this.combatSystem.bonusEquipmentAtk = bonusAtk;
+
+      const deltaHp = bonusHp - (this._appliedBonusHp || 0);
+      const deltaMp = bonusMp - (this._appliedBonusMp || 0);
+      this._appliedBonusHp = bonusHp;
+      this._appliedBonusMp = bonusMp;
+
+      this.combatSystem.maxHp = Math.max(50, (this.combatSystem.maxHp || 100) + deltaHp);
+      this.combatSystem.maxMp = Math.max(20, (this.combatSystem.maxMp || 50) + deltaMp);
+      this.combatSystem.hp = Math.min(this.combatSystem.maxHp, this.combatSystem.hp + Math.max(0, deltaHp));
+      this.combatSystem.mp = Math.min(this.combatSystem.maxMp, this.combatSystem.mp + Math.max(0, deltaMp));
     }
   }
 
   useItem(item) {
     if (!item) return false;
 
-    // 1. Food & Beverage Consumption
+    // 1. Food & Beverage Consumption (Supports stacks!)
     if (item.type === 'food') {
-      const idx = this.bag.indexOf(item);
-      if (idx > -1) {
-        this.bag.splice(idx, 1);
+      if (item.count && item.count > 1) {
+        item.count -= 1;
+      } else {
+        const idx = this.bag.indexOf(item);
+        if (idx > -1) {
+          this.bag.splice(idx, 1);
+        }
       }
 
       const pPos = this.playerController.position.clone().add(new THREE.Vector3(0, 1.4, 0));

@@ -82,14 +82,24 @@ class EnvironmentSystem {
     this.scene.add(this.rainParticles);
   }
 
-  setWeather(weather) {
+  setWeather(weather, silent = false) {
+    if (this.currentWeather === weather && silent) return;
     this.currentWeather = weather;
     if (weather === 'RAIN') {
       this.rainMat.opacity = 0.75;
-      if (window.gameHUD) window.gameHUD.showSimpleToast('🌧️ Gentle rain shower begins...');
+      if (!silent && window.gameHUD) window.gameHUD.showSimpleToast('🌧️ Gentle rain shower begins...');
     } else {
       this.rainMat.opacity = 0.0;
-      if (window.gameHUD) window.gameHUD.showSimpleToast('☀️ Skies clear up.');
+      if (!silent && window.gameHUD) window.gameHUD.showSimpleToast('☀️ Skies clear up.');
+    }
+  }
+
+  syncFromServer(timeOfDay, weather) {
+    if (typeof timeOfDay === 'number' && !isNaN(timeOfDay)) {
+      this.timeOfDay = timeOfDay;
+    }
+    if (weather && weather !== this.currentWeather) {
+      this.setWeather(weather, false);
     }
   }
 

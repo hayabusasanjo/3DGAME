@@ -110,6 +110,62 @@ class GameHUD {
           transform: scale(1.4);
         }
 
+        /* Top-Center Compass Bar & Combo Counter */
+        #hud-compass-bar {
+          position: fixed;
+          top: 8px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 52;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-width: 190px;
+          max-width: 240px;
+          padding: 4px 12px;
+          border-radius: 999px;
+          background: rgba(15, 23, 42, 0.88);
+          border: 1.5px solid rgba(56, 189, 248, 0.45);
+          box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+          font-size: 11px;
+          font-weight: 800;
+          color: #f8fafc;
+          pointer-events: none;
+          white-space: nowrap;
+        }
+        #compass-dir {
+          background: #0284c7;
+          color: #ffffff;
+          border-radius: 6px;
+          padding: 1px 6px;
+          font-size: 10px;
+          letter-spacing: 0.5px;
+        }
+        #compass-target {
+          color: #fde047;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        #hud-combo-badge {
+          position: fixed;
+          top: 108px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 52;
+          padding: 3px 12px;
+          border-radius: 999px;
+          background: rgba(180, 83, 9, 0.92);
+          border: 1.5px solid #fbbf24;
+          color: #fef08a;
+          font-size: 11px;
+          font-weight: 900;
+          letter-spacing: 1px;
+          display: none;
+          pointer-events: none;
+          box-shadow: 0 0 14px rgba(251, 191, 36, 0.65);
+        }
+
         /* Top Left: Player Status & Stats */
         .hud-player-card {
           position: absolute;
@@ -289,14 +345,14 @@ class GameHUD {
           margin-top: 4px;
         }
 
-        /* Top Center: Field Boss Health Bar (King Slime) */
+        /* Top Center: Field Boss Health Bar (Below Compass Bar) */
         #boss-hud {
           position: fixed;
-          top: 24px;
+          top: 46px;
           left: 50%;
           transform: translateX(-50%);
-          width: 480px;
-          max-width: 90%;
+          width: 440px;
+          max-width: 82%;
           background: rgba(15, 23, 42, 0.95);
           backdrop-filter: blur(16px);
           border: 2px solid #ef4444;
@@ -1302,6 +1358,13 @@ class GameHUD {
       <!-- Fullscreen Damage Flash Vignette -->
       <div id="damage-vignette"></div>
 
+      <!-- Top-Center Compass Bar & Combo Indicator -->
+      <div id="hud-compass-bar">
+        <span id="compass-dir">N</span>
+        <span id="compass-target">🧭 Exploring Aetheria</span>
+      </div>
+      <div id="hud-combo-badge">🔥 2x HIT COMBO!</div>
+
       <!-- Top-Left Player Status & Stats -->
       <div class="hud-player-card">
         <div class="hud-avatar" id="hud-avatar-icon">⚔️</div>
@@ -1417,6 +1480,7 @@ class GameHUD {
           <span class="hud-key-tag">1</span> 🧪 Potion: <span id="potion-count">2</span>
         </div>
         <div class="hud-slot" id="slot-mount" style="cursor: pointer;"><span class="hud-key-tag">T</span> 🐺 Mount</div>
+        <div class="hud-slot" id="slot-dodge" style="cursor: pointer;" title="Dodge Roll with i-frames"><span class="hud-key-tag">V</span> 💨 Dodge</div>
         <div class="hud-slot" id="slot-map" style="cursor: pointer;"><span class="hud-key-tag">M</span> 🗺️ Map</div>
         <div class="hud-slot" id="slot-inventory" style="cursor: pointer;"><span class="hud-key-tag">I</span> 🎒 Bag</div>
         <div class="hud-slot" id="slot-card" style="cursor: pointer;"><span class="hud-key-tag">C</span> Card</div>
@@ -1774,7 +1838,8 @@ class GameHUD {
 
       this.questSystem.onQuestCompleted = (quest) => {
         this.updateQuestTracker();
-        this.triggerZoneBanner('✓ QUEST OBJECTIVE COMPLETE!', 'Report to James the Guild Master in Guild Hall');
+        const turnInTarget = quest && quest.giverNpc ? quest.giverNpc : 'James the Guild Master in Guild Hall';
+        this.triggerZoneBanner('✓ QUEST OBJECTIVE COMPLETE!', `Report to ${turnInTarget}`);
       };
 
       this.questSystem.onQuestClaimed = (quest, rankTier) => {
@@ -1819,7 +1884,8 @@ class GameHUD {
       titleEl.innerText = q.title;
       if (q.status === 'READY_TO_CLAIM') {
         trackerEl.classList.add('ready-claim');
-        progEl.innerHTML = `<span style="color: #34d399; font-weight: 900;">✓ COMPLETE!</span> Talk to James in Guild Hall`;
+        const talkTo = q.giverNpc ? q.giverNpc : 'James in Guild Hall';
+        progEl.innerHTML = `<span style="color: #34d399; font-weight: 900;">✓ COMPLETE!</span> Talk to ${talkTo}`;
       } else {
         trackerEl.classList.remove('ready-claim');
         progEl.innerText = `${q.targetMonster}: ${q.currentCount} / ${q.targetCount} Slayed`;
@@ -1882,6 +1948,8 @@ class GameHUD {
     this.playerController.onInteract = () => {
       if (this.nearbyChest && this.combatSystem) {
         this.combatSystem.openChest(this.nearbyChest);
+      } else if (this.nearbyOutpostNPC) {
+        this.openOutpostDialogue(this.nearbyOutpostNPC);
       } else if (this.nearbyBed) {
         this.playerController.sleepInBed(this.nearbyBed, this.combatSystem, this.environmentSystem);
       } else if (this.nearbyChair) {
@@ -1947,6 +2015,14 @@ class GameHUD {
     if (slotMount) {
       slotMount.addEventListener('click', () => {
         if (this.mountSystem) this.mountSystem.toggleMount();
+      });
+    }
+
+    // Dodge Roll slot hotbar
+    const slotDodge = document.getElementById('slot-dodge');
+    if (slotDodge) {
+      slotDodge.addEventListener('click', () => {
+        if (this.playerController && this.playerController.dodge) this.playerController.dodge();
       });
     }
 
@@ -2079,14 +2155,18 @@ class GameHUD {
     const btn3 = document.getElementById('btn-forge-tier-3');
 
     const slimeGels = (this.combatSystem.inventory['Azure Slime Gel'] || 0) + (this.combatSystem.inventory['Emerald Slime Gel'] || 0);
+    const shards = (this.combatSystem.inventory['Tribal Cleaver Shard'] || 0) + (this.combatSystem.inventory['Mana Horn Fragment'] || 0);
     const crowns = this.combatSystem.inventory['Crown of the Slime King'] || 0;
+    const horns = this.combatSystem.inventory['Warchief Warhorn'] || 0;
+    const cores = this.combatSystem.inventory['Core of the Crystal Golem'] || 0;
+    const trophies = crowns + horns + cores;
     const gold = this.combatSystem.gold || 0;
 
     const req2El = document.getElementById('forge-req-2');
-    if (req2El) req2El.innerHTML = `Requirements: 🪙 ${gold}/40 Gold • 🧪 ${slimeGels}/2 Slime Gels`;
+    if (req2El) req2El.innerHTML = `Requirements: 🪙 ${gold}/40G • 🧪 ${slimeGels}/2 Gels (or ${shards}/2 Shards)`;
 
     const req3El = document.getElementById('forge-req-3');
-    if (req3El) req3El.innerHTML = `Requirements: 🪙 ${gold}/100 Gold • 👑 ${crowns}/1 King Crown`;
+    if (req3El) req3El.innerHTML = `Requirements: 🪙 ${gold}/100G • 👑 ${trophies}/1 Boss Trophy`;
 
     if (tier === 1) {
       curWeaponEl.innerText = 'Tier 1 Standard Adventurer Blade';
@@ -2189,7 +2269,7 @@ class GameHUD {
     const modal = document.getElementById('card-modal');
     if (this.combatSystem) {
       document.getElementById('plate-lvl').innerText = `LVL ${this.combatSystem.level}`;
-      const totalAtk = this.combatSystem.attackPower + (this.combatSystem.bonusEquipmentAtk || 0);
+      const totalAtk = this.combatSystem.getTotalAtk ? this.combatSystem.getTotalAtk() : (this.combatSystem.attackPower + (this.combatSystem.bonusEquipmentAtk || 0));
       document.getElementById('plate-atk').innerText = `${totalAtk} ATK`;
       document.getElementById('plate-gold').innerText = `${this.combatSystem.gold} G`;
     }
@@ -2202,11 +2282,31 @@ class GameHUD {
     document.querySelector('.npc-name').innerText = 'Captain Alden';
     document.querySelector('.npc-badge').innerText = 'Aetheria Gate Commander';
     document.getElementById('dialog-text').innerHTML = `
-      "Halt, hero! Beyond these southern iron gates lie the <b>Whispering Plains</b> and the deep <b>Mystic Crystal Caverns</b>. Keep your blade sharp and your wits sharper. The safety of the Capital rests on your shoulders!"
+      "Halt, hero! Beyond these southern iron gates lie the <b>Whispering Plains</b> and the deep <b>Mystic Crystal Caverns</b>. Our scouts report Goblin warbands mobilizing outside! Ready to defend the South Gate together?"
     `;
     document.getElementById('dialog-actions').innerHTML = `
+      <button class="btn-claim" id="btn-trigger-siege" style="background: linear-gradient(135deg, #dc2626, #ea580c);">📯 DEFEND SOUTH GATE (CO-OP SIEGE)</button>
       <button class="btn-claim" style="background: rgba(255,255,255,0.15);" onclick="document.getElementById('dialog-box').style.display='none'">Farewell, Commander</button>
     `;
+    const siegeBtn = document.getElementById('btn-trigger-siege');
+    if (siegeBtn) {
+      siegeBtn.onclick = () => {
+        dialog.style.display = 'none';
+        if (window.multiplayerSystem && window.multiplayerSystem.isConnected) {
+          window.multiplayerSystem.sendSiegeStart();
+        } else if (this.combatSystem && this.combatSystem.handleSiegeEvent) {
+          this.combatSystem.handleSiegeEvent({
+            type: 'siege_started',
+            raiders: [
+              { id: 'siege_raider_0', name: '⚔️ Siege Vanguard', x: -7, y: 0.06, z: 42, maxHp: 145, attackPower: 18 },
+              { id: 'siege_raider_1', name: '⚔️ Siege Vanguard', x: 7, y: 0.06, z: 42, maxHp: 145, attackPower: 18 },
+              { id: 'siege_raider_2', name: '🪓 Siege Berserker', x: -3, y: 0.06, z: 48, maxHp: 190, attackPower: 22 },
+              { id: 'siege_raider_3', name: '👑 Siege Commander', x: 3, y: 0.06, z: 50, maxHp: 280, attackPower: 25 }
+            ]
+          });
+        }
+      };
+    }
     dialog.style.display = 'flex';
   }
 
@@ -2215,10 +2315,12 @@ class GameHUD {
     document.querySelector('.npc-name').innerText = 'Alchemist Elina';
     document.querySelector('.npc-badge').innerText = 'Royal Herbalist & Apothecary';
     document.getElementById('dialog-text').innerHTML = `
-      "Welcome to my apothecary laboratory! I distill remedies from the native flora of the Whispering Plains. Would you care to purchase a <b>Health Potion</b> for your journey?"
+      "Welcome to my apothecary laboratory! Buy a <b>Health Potion</b> or bring me Slime Gels, Horn Fragments, and Crystal Silk to brew potent <b>Alchemical Elixirs</b>!"
     `;
     document.getElementById('dialog-actions').innerHTML = `
-      <button class="btn-claim" id="btn-buy-potion" style="background: linear-gradient(135deg, #059669, #10b981);">🧪 BUY HEALTH POTION (25G)</button>
+      <button class="btn-claim" id="btn-buy-potion" style="background: linear-gradient(135deg, #059669, #10b981);">🧪 BUY POTION (25G)</button>
+      <button class="btn-claim" id="btn-craft-vitality" style="background: linear-gradient(135deg, #0284c7, #0ea5e9);">⚗️ BREW VITALITY (15G+2 Gels)</button>
+      <button class="btn-claim" id="btn-craft-crystal" style="background: linear-gradient(135deg, #7c3aed, #a855f7);">🔮 BREW TONIC (25G+2 Mats)</button>
       <button class="btn-claim" style="background: rgba(255,255,255,0.15);" onclick="document.getElementById('dialog-box').style.display='none'">Close</button>
     `;
     const buyBtn = document.getElementById('btn-buy-potion');
@@ -2233,6 +2335,59 @@ class GameHUD {
         } else {
           this.showSimpleToast('⚠️ Insufficient Gold (25G required)!');
         }
+      };
+    }
+    const craftV = document.getElementById('btn-craft-vitality');
+    if (craftV) {
+      craftV.onclick = () => {
+        const res = this.combatSystem.craftElixir('elixir_vitality');
+        this.showSimpleToast(res.success ? `⚗️ ${res.title} Stored in Bag [I]` : `⚠️ ${res.reason}`);
+        if (res.success) dialog.style.display = 'none';
+      };
+    }
+    const craftC = document.getElementById('btn-craft-crystal');
+    if (craftC) {
+      craftC.onclick = () => {
+        const res = this.combatSystem.craftElixir('elixir_crystal');
+        this.showSimpleToast(res.success ? `🔮 ${res.title} Stored in Bag [I]` : `⚠️ ${res.reason}`);
+        if (res.success) dialog.style.display = 'none';
+      };
+    }
+    dialog.style.display = 'flex';
+  }
+
+  openOutpostDialogue(npcCfg) {
+    if (!npcCfg || !this.questSystem) return;
+    const dialog = document.getElementById('dialog-box');
+    const q = this.questSystem.quests[npcCfg.questId];
+    document.querySelector('.npc-name').innerText = npcCfg.name;
+    document.querySelector('.npc-badge').innerText = npcCfg.badge;
+
+    if (q && q.status === 'READY_TO_CLAIM') {
+      document.getElementById('dialog-text').innerHTML = `"Splendid work out here! Thank you for clearing <b>${q.title}</b>. Take these supplies and gold!"`;
+      document.getElementById('dialog-actions').innerHTML = `
+        <button class="btn-claim" id="btn-outpost-claim" style="background: linear-gradient(135deg, #059669, #10b981);">🏆 CLAIM SIDE QUEST REWARDS (+${q.goldReward}G)</button>
+        <button class="btn-claim" style="background: rgba(255,255,255,0.15);" onclick="document.getElementById('dialog-box').style.display='none'">Close</button>
+      `;
+      document.getElementById('btn-outpost-claim').onclick = () => {
+        this.questSystem.claimReward(q.id);
+        dialog.style.display = 'none';
+      };
+    } else if (q && q.status === 'ACTIVE') {
+      document.getElementById('dialog-text').innerHTML = `"How goes <b>${q.title}</b>? Progress: <b>${q.currentCount}/${q.targetCount}</b> slayed!"`;
+      document.getElementById('dialog-actions').innerHTML = `<button class="btn-claim" style="background: rgba(255,255,255,0.15);" onclick="document.getElementById('dialog-box').style.display='none'">I'll be right back!</button>`;
+    } else if (q && q.status === 'COMPLETED') {
+      document.getElementById('dialog-text').innerHTML = `"Roads are much safer thanks to you, Hero! Safe travels ahead!"`;
+      document.getElementById('dialog-actions').innerHTML = `<button class="btn-claim" style="background: rgba(255,255,255,0.15);" onclick="document.getElementById('dialog-box').style.display='none'">Farewell!</button>`;
+    } else if (q) {
+      document.getElementById('dialog-text').innerHTML = `"Ah, an adventurer! ${q.desc} Rewards: <b>+${q.expReward} EXP, +${q.goldReward}G, +${q.potionReward} Potions</b>."`;
+      document.getElementById('dialog-actions').innerHTML = `
+        <button class="btn-claim" id="btn-outpost-accept" style="background: linear-gradient(135deg, #0284c7, #0ea5e9);">📜 ACCEPT SIDE QUEST</button>
+        <button class="btn-claim" style="background: rgba(255,255,255,0.15);" onclick="document.getElementById('dialog-box').style.display='none'">Maybe later</button>
+      `;
+      document.getElementById('btn-outpost-accept').onclick = () => {
+        this.questSystem.acceptQuest(q.id);
+        dialog.style.display = 'none';
       };
     }
     dialog.style.display = 'flex';
@@ -2377,8 +2532,8 @@ class GameHUD {
       return;
     }
     this.combatSystem.gold -= food.price;
-    if (this.combatSystem.soundEffects && this.combatSystem.soundEffects.playCoin) {
-      this.combatSystem.soundEffects.playCoin();
+    if (window.soundFX && window.soundFX.playLoot) {
+      window.soundFX.playLoot();
     }
     this.inventorySystem.addItem({
       id: food.id,
@@ -2465,11 +2620,11 @@ class GameHUD {
       }
     }
 
-    // 2. Live Stats
-    const totalAtk = (this.combatSystem ? this.combatSystem.attackPower : 26) + (this.inventorySystem.totalBonusAtk || 0);
+    // 2. Live Stats (maxHp/maxMp already include bonus gear stats via applyStats)
+    const totalAtk = this.combatSystem && this.combatSystem.getTotalAtk ? this.combatSystem.getTotalAtk() : ((this.combatSystem ? this.combatSystem.attackPower : 26) + (this.inventorySystem.totalBonusAtk || 0));
     const totalDef = (this.combatSystem ? this.combatSystem.defensePower : 5);
-    const maxHp = (this.combatSystem ? this.combatSystem.maxHp : 100) + (this.inventorySystem.totalBonusHp || 0);
-    const maxMp = (this.combatSystem ? this.combatSystem.maxMp : 50) + (this.inventorySystem.totalBonusMp || 0);
+    const maxHp = this.combatSystem ? this.combatSystem.maxHp : 100;
+    const maxMp = this.combatSystem ? this.combatSystem.maxMp : 50;
     const gold = this.combatSystem ? this.combatSystem.gold : 0;
 
     document.getElementById('stat-total-atk').innerText = `${totalAtk} ATK`;
@@ -2490,12 +2645,13 @@ class GameHUD {
       if (item) {
         cell.className = 'inv-cell';
         const isFood = item.type === 'food';
+        const countBadge = item.count > 1 ? ` <span style="color:#fbbf24;">x${item.count}</span>` : '';
         const actionLabel = isFood
           ? `<span style="color: #10b981; font-weight: 800;">Consume (${item.healHp > 0 ? `+${item.healHp}HP` : ''}${item.healMp > 0 ? `+${item.healMp}MP` : ''})</span>`
           : `<span style="color: #38bdf8;">Equip</span>`;
         cell.innerHTML = `
           <div style="font-size: 20px;">${item.icon}</div>
-          <div style="font-size: 10px; font-weight: 800; color: #f1f5f9; line-height: 1.2;">${item.name}</div>
+          <div style="font-size: 10px; font-weight: 800; color: #f1f5f9; line-height: 1.2;">${item.name}${countBadge}</div>
           <div style="font-size: 9px;">${actionLabel}</div>
         `;
         cell.onclick = () => {
@@ -3001,6 +3157,59 @@ class GameHUD {
     }, 2800);
   }
 
+  updateCompass() {
+    const dirEl = document.getElementById('compass-dir');
+    const tgtEl = document.getElementById('compass-target');
+    if (!dirEl || !tgtEl || !this.playerController) return;
+
+    // Facing compass heading (-sin(yaw), -cos(yaw) is forward camera look direction)
+    const rawDeg = (-this.playerController.cameraYaw * 180) / Math.PI;
+    const lookDeg = ((rawDeg % 360) + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const idx = ((Math.round(lookDeg / 45) % 8) + 8) % 8;
+    dirEl.innerText = dirs[idx];
+
+    const pPos = this.playerController.position;
+    const q = this.questSystem ? this.questSystem.activeQuest : null;
+    let tx = null, tz = null, label = '';
+
+    if (q && q.status === 'READY_TO_CLAIM') {
+      if (q.giverNpc === 'Miller Thomas') { tx = -20.5; tz = 37.5; label = 'Turn In: Miller Thomas'; }
+      else if (q.giverNpc === 'Ranger Kaelen') { tx = -10.5; tz = 162.5; label = 'Turn In: Ranger Kaelen'; }
+      else { tx = 0; tz = -18.5; label = 'Turn In: Guild James'; }
+    } else if (q && q.status === 'ACTIVE') {
+      const mName = (q.targetMonster || '').toLowerCase();
+      if (this.combatSystem && this.combatSystem.monsters) {
+        let bestD = Infinity;
+        for (const m of this.combatSystem.monsters) {
+          if (!m.isDead && m.name.toLowerCase().includes(mName)) {
+            const d = Math.hypot(m.position.x - pPos.x, m.position.z - pPos.z);
+            if (d < bestD) { bestD = d; tx = m.position.x; tz = m.position.z; label = q.targetMonster; }
+          }
+        }
+      }
+    }
+
+    if (tx === null) {
+      if (pPos.z >= 171) { tx = 0; tz = 268; label = 'Golem Sanctum'; }
+      else if (pPos.z < 15) { tx = 0; tz = 48; label = 'South Plains Gate'; }
+      else { tx = 0; tz = 168; label = 'Caverns Citadel'; }
+    }
+
+    const dx = tx - pPos.x;
+    const dz = tz - pPos.z;
+    const dist = Math.round(Math.hypot(dx, dz));
+    const targetAng = Math.atan2(dx, dz);
+    const camFwdX = -Math.sin(this.playerController.cameraYaw);
+    const camFwdZ = -Math.cos(this.playerController.cameraYaw);
+    const lookAng = Math.atan2(camFwdX, camFwdZ);
+    let rel = (targetAng - lookAng) % (Math.PI * 2);
+    if (rel < -Math.PI) rel += Math.PI * 2;
+    if (rel > Math.PI) rel -= Math.PI * 2;
+    const arrow = Math.abs(rel) < 0.45 ? '⬆️' : (Math.abs(rel) > 2.6 ? '⬇️' : (rel > 0 ? '⬅️' : '➡️'));
+    tgtEl.innerText = `${arrow} ${label} (${dist}m)`;
+  }
+
   update() {
     const playerPos = this.playerController.position;
 
@@ -3017,10 +3226,27 @@ class GameHUD {
     const promptEl = document.getElementById('prompt-talk');
     const promptText = document.getElementById('prompt-text');
 
-    // Reset interaction flags
+    // Check Outpost NPCs + animated South Gate Guards
     this.nearbyChest = (this.combatSystem && this.combatSystem.getNearbyChest) ? this.combatSystem.getNearbyChest(playerPos) : null;
+    this.nearbyOutpostNPC = null;
+    if (window.WorldMapConfig && window.WorldMapConfig.OUTPOST_NPCS) {
+      for (const npc of window.WorldMapConfig.OUTPOST_NPCS) {
+        if (Math.hypot(playerPos.x - npc.x, playerPos.z - npc.z) < 3.6) {
+          this.nearbyOutpostNPC = npc;
+          break;
+        }
+      }
+    }
     this.isNearWaystone = this.waystoneSystem ? this.waystoneSystem.checkProximity(playerPos) : null;
     this.isNearGuard = false;
+    let activeGuardPos = guardPos;
+    if (this.town && this.town.animatedNPCs) {
+      const g1 = this.town.animatedNPCs['guard_alden'];
+      const g2 = this.town.animatedNPCs['guard_vance'];
+      if (g1 && g2) {
+        activeGuardPos = playerPos.distanceTo(g1.position) <= playerPos.distanceTo(g2.position) ? g1.position : g2.position;
+      } else if (g1) activeGuardPos = g1.position;
+    }
     this.isNearAlchemist = false;
     this.isNearBarkeep = false;
     this.isNearVillagerArthur = false;
@@ -3056,31 +3282,44 @@ class GameHUD {
     }
     this.nearbyBed = nearestBed;
 
+    let mobileIcon = '💬';
+    let mobileLbl = 'TALK';
+
     if (this.playerController.isSitting) {
       promptText.innerText = 'Stand Up [WASD or Space]';
       promptEl.style.display = 'flex';
+      mobileIcon = '🧍'; mobileLbl = 'STAND';
     } else if (this.playerController.isSleeping) {
       promptText.innerText = 'Wake Up [WASD or Space]';
       promptEl.style.display = 'flex';
+      mobileIcon = '⏰'; mobileLbl = 'WAKE';
     } else if (this.nearbyChest) {
       promptText.innerText = `Open ${this.nearbyChest.name} [E]`;
       promptEl.style.display = 'flex';
+      mobileIcon = '🧰'; mobileLbl = 'OPEN';
+    } else if (this.nearbyOutpostNPC) {
+      promptText.innerText = `Talk to ${this.nearbyOutpostNPC.name} [E]`;
+      promptEl.style.display = 'flex';
+      mobileIcon = '📜'; mobileLbl = 'QUEST';
     } else if (this.nearbyBed) {
       promptText.innerText = `Sleep & Rest [E] (${this.nearbyBed.name || 'Bed'})`;
       promptEl.style.display = 'flex';
+      mobileIcon = '💤'; mobileLbl = 'REST';
     } else if (this.nearbyChair) {
       promptText.innerText = `Sit Down [E] (${this.nearbyChair.name || 'Chair'})`;
       promptEl.style.display = 'flex';
+      mobileIcon = '🪑'; mobileLbl = 'SIT';
     } else if (this.isNearWaystone) {
       promptText.innerText = `Warp Portal: ${this.isNearWaystone.name}`;
       promptEl.style.display = 'flex';
-    } else if (guardPos && playerPos.distanceTo(guardPos) < 3.8) {
+      mobileIcon = '🌀'; mobileLbl = 'WARP';
+    } else if (activeGuardPos && playerPos.distanceTo(activeGuardPos) < 3.8) {
       this.isNearGuard = true;
-      promptText.innerText = 'Talk to Captain Alden (City Guard)';
+      promptText.innerText = 'Talk to Captain Alden (Siege / Gate Guard)';
       promptEl.style.display = 'flex';
     } else if (alchPos && playerPos.distanceTo(alchPos) < 3.8) {
       this.isNearAlchemist = true;
-      promptText.innerText = 'Talk to Alchemist Elina (Potions)';
+      promptText.innerText = 'Talk to Alchemist Elina (Potions & Crafting)';
       promptEl.style.display = 'flex';
     } else if (barkeepPos && playerPos.distanceTo(barkeepPos) < 3.8) {
       this.isNearBarkeep = true;
@@ -3107,9 +3346,17 @@ class GameHUD {
       this.isNearBoard = true;
       promptText.innerText = 'Inspect Guild Notice Board';
       promptEl.style.display = 'flex';
+      mobileIcon = '📜'; mobileLbl = 'BOARD';
     } else {
       promptEl.style.display = 'none';
     }
+
+    const mIntIcon = document.getElementById('m-btn-interact-icon');
+    const mIntLbl = document.getElementById('m-btn-interact-lbl');
+    if (mIntIcon) mIntIcon.innerText = mobileIcon;
+    if (mIntLbl) mIntLbl.innerText = mobileLbl;
+
+    this.updateCompass();
 
     // 2. Unified Zone Detection & Announcements (Powered by WorldMapConfig!)
     const activeZone = window.WorldMapConfig ? window.WorldMapConfig.getZoneAt(playerPos.x, playerPos.z) : null;
@@ -3193,10 +3440,20 @@ class GameHUD {
       document.getElementById('hud-exp-fill').style.width = `${expPct}%`;
       document.getElementById('hud-exp-val').innerText = `${this.combatSystem.exp}/${this.combatSystem.expNext}`;
 
-      // Level & Gold & Potions
+      // Level & Gold & Potions + Hit Combo Counter
       document.getElementById('hud-level-tag').innerText = `LV. ${this.combatSystem.level}`;
       document.getElementById('hud-gold-tag').innerText = `🪙 ${this.combatSystem.gold}G`;
       document.getElementById('potion-count').innerText = `${this.combatSystem.potions || 0}`;
+
+      const comboBadge = document.getElementById('hud-combo-badge');
+      if (comboBadge) {
+        if ((this.combatSystem.comboCount || 0) >= 2 && (this.combatSystem.comboTimer || 0) > 0) {
+          comboBadge.style.display = 'block';
+          comboBadge.innerText = `🔥 ${this.combatSystem.comboCount}x HIT COMBO!`;
+        } else {
+          comboBadge.style.display = 'none';
+        }
+      }
     }
 
     // 5. Update Active Combat Skills Cooldown & Mana Usability
