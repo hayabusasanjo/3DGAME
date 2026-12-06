@@ -1,7 +1,6 @@
-// Dungeon.js - The Mystic Crystal Caverns (Fully Enclosed Subterranean Dungeon Zone Level 5+)
-// Features a rugged mountain cave mouth portal, double-sided rock-vaulted ceiling (zero sky bleed),
-// Gothic stone archway ribs, hanging stalactites, floor stalagmites, torch sconces,
-// hanging iron cages, mining rails, and an imposing Crystal Boss Sanctum Arena.
+// Dungeon.js - The Mystic Crystal Caverns (Subterranean Modular KayKit Dungeon Realm, z = 170 to 290)
+// Upgraded with 100% Free CC0 KayKit Dungeon Remastered GLB architecture & InstancedMesh batching:
+// Room 1: Torchlit Mine Vestibule -> Room 2: Twin Alcove Crystal Chasm -> Room 3: Obsidian Golem Boss Sanctum.
 
 class MysticCaverns {
   constructor(scene) {
@@ -10,41 +9,40 @@ class MysticCaverns {
     this.group.name = 'MysticCaverns';
     this.crystals = [];
     this.torches = [];
-    this.props = [];
+    this.chestEntries = [];
 
     this.initMaterials();
-    this.buildMountainFacade();
-    this.buildCavernInterior();
-    this.buildGothicArchRibs();
-    this.buildStalactitesAndMites();
-    this.buildCrystals();
-    this.buildDungeonProps();
+    this.buildSubterraneanShell();
+    this.buildModularDungeonGLB();
+    this.buildCrystalsAndRails();
     this.buildBossSanctum();
+    this.buildTreasureChests();
 
     this.scene.add(this.group);
   }
 
   initMaterials() {
-    // Weathered Dark Slate Cavern Stone (Double-sided for complete internal coverage)
+    const caveFloorTex = window.worldAssets ? window.worldAssets.getTiledTexture('cavern_floor', 14, 24) : null;
+
     this.caveRockMat = new THREE.MeshStandardMaterial({
       color: 0x1e293b,
       roughness: 0.95,
-      metalness: 0.1,
+      metalness: 0.08,
       flatShading: true,
       side: THREE.DoubleSide
     });
 
     this.caveCeilingMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a, // Obsidian midnight cavern vault (100% blocks external sky/light)
+      color: 0x090d16,
       roughness: 0.98,
-      metalness: 0.05,
-      flatShading: true,
+      metalness: 0.04,
       side: THREE.DoubleSide
     });
 
     this.caveFloorMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      roughness: 0.9
+      color: 0x263144,
+      map: caveFloorTex,
+      roughness: 0.85
     });
 
     this.dungeonStoneMat = new THREE.MeshStandardMaterial({
@@ -57,7 +55,7 @@ class MysticCaverns {
     this.cyanCrystalMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0284c7,
-      emissiveIntensity: 1.6,
+      emissiveIntensity: 1.7,
       roughness: 0.1,
       metalness: 0.9
     });
@@ -65,401 +63,305 @@ class MysticCaverns {
     this.purpleCrystalMat = new THREE.MeshStandardMaterial({
       color: 0xc084fc,
       emissive: 0x9333ea,
-      emissiveIntensity: 1.8,
+      emissiveIntensity: 1.9,
       roughness: 0.1,
       metalness: 0.9
     });
 
-    this.timberMat = new THREE.MeshStandardMaterial({
-      color: 0x3e2723,
-      roughness: 0.85
-    });
-
-    this.ironMat = new THREE.MeshStandardMaterial({
-      color: 0x475569,
-      metalness: 0.85,
-      roughness: 0.3
-    });
-
-    this.rustedIronMat = new THREE.MeshStandardMaterial({
-      color: 0x78350f,
-      metalness: 0.6,
-      roughness: 0.6
-    });
-
+    this.timberMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.85 });
+    this.ironMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.85, roughness: 0.3 });
     this.goldRuneMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xd97706,
-      emissiveIntensity: 1.2,
+      emissiveIntensity: 1.3,
       roughness: 0.3
     });
   }
 
-  buildMountainFacade() {
-    // 1. Rugged Mountain Face & Cave Mouth Portal at z = 86.0
-    const facadeGroup = new THREE.Group();
-    facadeGroup.position.set(0, 0, 86.0);
-
-    // Mountain Rock Crags Left and Right
-    const mountainPeaks = [
-      { x: -36, y: 8, z: -1, rx: 14, ry: 18, rz: 12 },
-      { x: -22, y: 7, z: 0, rx: 11, ry: 15, rz: 10 },
-      { x: -11, y: 6.5, z: -1, rx: 8, ry: 13, rz: 9 },
-      { x: 11,  y: 6.5, z: -1, rx: 8, ry: 13, rz: 9 },
-      { x: 22,  y: 7, z: 0, rx: 11, ry: 15, rz: 10 },
-      { x: 36,  y: 8, z: -1, rx: 14, ry: 18, rz: 12 }
-    ];
-
-    mountainPeaks.forEach((p, idx) => {
-      const peakMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 1), this.caveRockMat);
-      peakMesh.position.set(p.x, p.y, p.z);
-      peakMesh.scale.set(p.rx, p.ry, p.rz);
-      peakMesh.rotation.set((idx % 3) * 0.2, idx * 0.6, 0);
-      peakMesh.receiveShadow = true;
-      facadeGroup.add(peakMesh);
-    });
-
-    // Massive Mountain Cave Mouth Archway (Width ~8m, Height ~6m)
-    const leftPillar = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8, 1), this.caveRockMat);
-    leftPillar.position.set(-5.5, 3.6, -1.2);
-    leftPillar.scale.set(1.1, 1.8, 1.2);
-    facadeGroup.add(leftPillar);
-
-    const rightPillar = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8, 1), this.caveRockMat);
-    rightPillar.position.set(5.5, 3.6, -1.2);
-    rightPillar.scale.set(1.1, 1.8, 1.2);
-    facadeGroup.add(rightPillar);
-
-    const archOverhang = new THREE.Mesh(new THREE.DodecahedronGeometry(5.2, 1), this.caveRockMat);
-    archOverhang.position.set(0, 7.8, -1.0);
-    archOverhang.scale.set(2.2, 1.2, 1.5);
-    facadeGroup.add(archOverhang);
-
-    // Front Entrance Wall blocking any gaps above doorway
-    const entranceHeadwall = new THREE.Mesh(new THREE.BoxGeometry(44, 14, 3.0), this.caveRockMat);
-    entranceHeadwall.position.set(0, 10.0, 1.0);
-    facadeGroup.add(entranceHeadwall);
-
-    // Runic Obelisks flanking the cave entrance (Emissive crystals)
-    for (let ox of [-4.5, 4.5]) {
-      const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 4.5, 6), this.dungeonStoneMat);
-      obelisk.position.set(ox, 2.25, -2.4);
-      facadeGroup.add(obelisk);
-
-      const runeGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), ox < 0 ? this.cyanCrystalMat : this.purpleCrystalMat);
-      runeGem.position.set(ox, 4.75, -2.4);
-      facadeGroup.add(runeGem);
-    }
-
-    // Heavy Iron Dungeon Hanging Chains at Portal
-    for (let cx of [-2.4, -0.8, 0.8, 2.4]) {
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), this.rustedIronMat);
-      chain.position.set(cx, 4.8, -1.4);
-      facadeGroup.add(chain);
-    }
-
-    // Weathered Skull Warning Sign
-    const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6), this.timberMat);
-    signPost.position.set(4.8, 1.1, -3.8);
-    facadeGroup.add(signPost);
-
-    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.7, 0.12), this.timberMat);
-    signBoard.position.set(4.8, 1.8, -3.8);
-    signBoard.rotation.z = -0.06;
-    facadeGroup.add(signBoard);
-
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), this.dungeonStoneMat);
-    skull.position.set(4.8, 1.8, -3.7);
-    facadeGroup.add(skull);
-
-    // Entrance Torch Braziers with 1 efficient shared Entrance Flame Light
-    for (let bx of [-3.8, 3.8]) {
-      const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.25, 1.4, 8), this.ironMat);
-      brazier.position.set(bx, 0.7, -2.8);
-      facadeGroup.add(brazier);
-
-      const fireMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 2.5 }));
-      fireMesh.position.set(bx, 1.45, -2.8);
-      facadeGroup.add(fireMesh);
-    }
-
-    // Single warm portal light for cavern mouth
-    const portalLight = new THREE.PointLight(0xf97316, 1.4, 15);
-    portalLight.position.set(0, 2.5, -2.4);
-    facadeGroup.add(portalLight);
-    this.torches.push(portalLight);
-
-    this.group.add(facadeGroup);
-  }
-
-  buildCavernInterior() {
-    // 2. Continuous Subterranean Floor (z = 86 to 150, width 44m)
-    const floorGeo = new THREE.PlaneGeometry(44, 64, 16, 20);
+  buildSubterraneanShell() {
+    // 1. Continuous Subterranean Stone Floor spanning Room 1, Room 2 & Boss Sanctum (z: 170 to 292)
+    const floorGeo = new THREE.PlaneGeometry(66, 124, 20, 28);
     floorGeo.rotateX(-Math.PI / 2);
-
-    const pos = floorGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const px = pos.getX(i);
-      const pz = pos.getZ(i);
-      if (Math.abs(px) > 3.8) {
-        pos.setY(i, 0.05 + Math.sin(px * 0.22) * Math.cos(pz * 0.18) * 0.28);
-      } else {
-        pos.setY(i, 0.05); // Smooth center path
-      }
-    }
-    floorGeo.computeVertexNormals();
-
     const floorMesh = new THREE.Mesh(floorGeo, this.caveFloorMat);
-    floorMesh.position.set(0, 0, 118);
+    floorMesh.position.set(0, 0.04, 231);
     floorMesh.receiveShadow = true;
     floorMesh.updateMatrixWorld(true);
     this.group.add(floorMesh);
     this.dungeonFloor = floorMesh;
 
-    // 3. FULLY ENCLOSED SOLID ROOF / VAULTED CAVERN CEILING (Zero Sky Bleed!)
-    // Using Double-Sided Tunnel Vault Geometry spanning z: 86 to 150
-    const vaultLength = 64;
-    const vaultRadius = 22;
+    // 2. Complete Enclosing Obsidian Cavern Ceiling & Outer Walls (Zero External Light Bleed!)
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(68, 1.5, 126), this.caveCeilingMat);
+    ceiling.position.set(0, 8.2, 231);
+    this.group.add(ceiling);
 
-    const vaultGeo = new THREE.CylinderGeometry(
-      vaultRadius, vaultRadius, vaultLength, 24, 1, true, 0, Math.PI
-    );
-    vaultGeo.rotateZ(Math.PI / 2);
-    vaultGeo.rotateY(Math.PI / 2);
+    // Portal Veil Curtain just inside z = 171.2
+    const veilMat = new THREE.MeshBasicMaterial({
+      color: 0x1e1b4b,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide
+    });
+    const portalVeil = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 7.0), veilMat);
+    portalVeil.position.set(0, 3.5, 171.2);
+    this.group.add(portalVeil);
 
-    const cavernVault = new THREE.Mesh(vaultGeo, this.caveCeilingMat);
-    cavernVault.position.set(0, 5.5, 118);
-    cavernVault.castShadow = true;
-    cavernVault.receiveShadow = true;
-    this.group.add(cavernVault);
-
-    // Thick Enclosing Side Walls (x = -22 and x = +22)
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 12, vaultLength), this.caveRockMat);
-    leftWall.position.set(-22, 6, 118);
-    this.group.add(leftWall);
-
-    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 12, vaultLength), this.caveRockMat);
-    rightWall.position.set(22, 6, 118);
-    this.group.add(rightWall);
-
-    // Cavern Back End Wall at z = 150
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(44, 14, 4.0), this.caveRockMat);
-    backWall.position.set(0, 7, 150);
+    // Outer backing rock walls so gaps never show sky
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(68, 10, 3), this.caveCeilingMat);
+    backWall.position.set(0, 4.5, 291.5);
     this.group.add(backWall);
 
-    // Efficient atmospheric ambient fill light for the mid-cavern tunnel
-    const midCaveLight = new THREE.PointLight(0x38bdf8, 1.2, 26);
-    midCaveLight.position.set(0, 5.5, 116);
-    this.group.add(midCaveLight);
+    // Strategic Dungeon Lighting (Warm torches + Cool cyan/amethyst magic fill)
+    const lightConfigs = [
+      { pos: [0, 5.2, 184], color: 0xf97316, int: 1.6, dist: 28 },
+      { pos: [-16, 5.2, 224], color: 0x38bdf8, int: 1.5, dist: 30 },
+      { pos: [16, 5.2, 224], color: 0xf97316, int: 1.5, dist: 30 },
+      { pos: [0, 5.8, 240], color: 0xa855f7, int: 1.4, dist: 28 },
+      { pos: [0, 6.2, 268], color: 0xc084fc, int: 2.2, dist: 38 }
+    ];
+    lightConfigs.forEach((lc, idx) => {
+      const pl = new THREE.PointLight(lc.color, lc.int, lc.dist);
+      pl.position.set(...lc.pos);
+      this.group.add(pl);
+      if (idx % 2 === 0) this.torches.push(pl);
+      else this.crystals.push({ pLight: pl });
+    });
   }
 
-  buildGothicArchRibs() {
-    // 4. Massive Carved Stone Dungeon Arch Ribs spaced every 10 meters
-    for (let rz = 94; rz <= 142; rz += 10) {
-      const ribGroup = new THREE.Group();
-      ribGroup.position.set(0, 0, rz);
+  buildModularDungeonGLB() {
+    if (!window.worldAssets) return;
 
-      // Left Pillar
-      const leftCol = new THREE.Mesh(new THREE.BoxGeometry(1.4, 7.5, 1.4), this.dungeonStoneMat);
-      leftCol.position.set(-16, 3.75, 0);
-      leftCol.castShadow = true;
-      ribGroup.add(leftCol);
+    const floorTiles = [];
+    const grateTiles = [];
+    const wallsArched = [];
+    const wallsPillar = [];
+    const wallsBroken = [];
+    const pillarsDecor = [];
+    const torchesLit = [];
+    const torchesMounted = [];
+    const banners = [];
+    const crates = [];
+    const barrels = [];
 
-      // Right Pillar
-      const rightCol = new THREE.Mesh(new THREE.BoxGeometry(1.4, 7.5, 1.4), this.dungeonStoneMat);
-      rightCol.position.set(16, 3.75, 0);
-      rightCol.castShadow = true;
-      ribGroup.add(rightCol);
-
-      // Overhead Vaulting Arch Beam
-      const archBeam = new THREE.Mesh(new THREE.BoxGeometry(32.5, 1.2, 1.4), this.dungeonStoneMat);
-      archBeam.position.set(0, 7.5, 0);
-      archBeam.castShadow = true;
-      ribGroup.add(archBeam);
-
-      // Hanging Iron Dungeon Sconces with Glowing Flickering Torches
-      for (let tx of [-14.5, 14.5]) {
-        const sconce = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.3), this.ironMat);
-        sconce.position.set(tx, 4.8, 0.8);
-        ribGroup.add(sconce);
-
-        const flame = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 2.5 }));
-        flame.position.set(tx, 5.1, 0.8);
-        ribGroup.add(flame);
+    // 1. Floor Tiles (4m x 4m grid)
+    // Room 1 (z: 174..202, x: -12..+12)
+    for (let z = 174; z <= 202; z += 4) {
+      for (let x = -12; x <= 12; x += 4) {
+        if (x === 0) {
+          grateTiles.push({ pos: new THREE.Vector3(x, 0.08, z), rotY: 0, scale: 1.0 });
+        } else {
+          floorTiles.push({ pos: new THREE.Vector3(x, 0.08, z), rotY: ((x + z) % 8 === 0 ? 0 : Math.PI / 2), scale: 1.0 });
+        }
       }
-
-      this.group.add(ribGroup);
     }
-  }
 
-  buildStalactitesAndMites() {
-    // 5. Ceiling Stalactites hanging into the corridor
-    const stalactiteCoords = [
-      { x: -8, y: 7.2, z: 98, h: 2.4, r: 0.45 },
-      { x: 7,  y: 7.4, z: 104, h: 2.8, r: 0.5 },
-      { x: -12, y: 6.8, z: 112, h: 3.0, r: 0.55 },
-      { x: 10, y: 7.0, z: 120, h: 2.6, r: 0.48 },
-      { x: -6, y: 7.5, z: 128, h: 2.2, r: 0.42 },
-      { x: 8,  y: 7.3, z: 134, h: 3.2, r: 0.58 },
-      { x: -4, y: 7.4, z: 142, h: 2.5, r: 0.45 }
-    ];
+    // Room 2: Twin Alcove Crystal Crossing (z: 206..246, x: -24..+24)
+    for (let z = 206; z <= 246; z += 4) {
+      for (let x = -24; x <= 24; x += 4) {
+        if (Math.abs(x) === 4 && z % 8 === 2) {
+          grateTiles.push({ pos: new THREE.Vector3(x, 0.08, z), rotY: 0, scale: 1.0 });
+        } else {
+          floorTiles.push({ pos: new THREE.Vector3(x, 0.08, z), rotY: ((x + z) % 8 === 0 ? Math.PI : 0), scale: 1.0 });
+        }
+      }
+    }
 
-    stalactiteCoords.forEach(st => {
-      const mesh = new THREE.Mesh(new THREE.ConeGeometry(st.r, st.h, 6), this.caveRockMat);
-      mesh.position.set(st.x, st.y - st.h * 0.5, st.z);
-      mesh.rotation.x = Math.PI; // Inverted pointing down
-      this.group.add(mesh);
+    // 2. Room 1 Side Walls (x = +/-15.5, z = 174..202)
+    for (let z = 174; z <= 202; z += 4) {
+      for (let side of [-1, 1]) {
+        const rot = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+        const arr = (z % 8 === 2) ? wallsArched : wallsPillar;
+        arr.push({ pos: new THREE.Vector3(side * 15.5, 0, z), rotY: rot, sx: 1.0, sy: 1.6, sz: 1.0 });
+        if (z % 8 === 2) {
+          torchesMounted.push({ pos: new THREE.Vector3(side * 14.4, 3.0, z), rotY: rot, scale: 1.25 });
+        }
+      }
+    }
+
+    // Transition Divider Walls at z = 204 (Room 1 -> Room 2 Portal with 8m wide open doorway)
+    for (let x of [-22, -18, -14, -10, -6, 6, 10, 14, 18, 22]) {
+      wallsPillar.push({ pos: new THREE.Vector3(x, 0, 204), rotY: 0, sx: 1.0, sy: 1.6, sz: 1.0 });
+    }
+    window.worldAssets.spawnModel('dungeon/wall_doorway.glb', this.group, {
+      pos: new THREE.Vector3(0, 0, 204),
+      scale: { x: 2.1, y: 1.7, z: 1.4 }
     });
 
-    // Floor Stalagmites rising along cavern margins
-    const stalagmiteCoords = [
-      { x: -12, z: 96, h: 2.0, r: 0.4 },
-      { x: 13, z: 100, h: 2.4, r: 0.45 },
-      { x: -15, z: 110, h: 2.8, r: 0.5 },
-      { x: 14, z: 118, h: 2.2, r: 0.42 },
-      { x: -14, z: 130, h: 3.2, r: 0.6 },
-      { x: 13, z: 138, h: 2.5, r: 0.48 }
-    ];
+    // 3. Room 2 Outer Walls (x = +/-26.5, z = 206..246)
+    for (let z = 206; z <= 246; z += 4) {
+      for (let side of [-1, 1]) {
+        const rot = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+        const arr = (z % 12 === 2) ? wallsBroken : wallsArched;
+        arr.push({ pos: new THREE.Vector3(side * 26.5, 0, z), rotY: rot, sx: 1.0, sy: 1.6, sz: 1.0 });
+        if (z % 8 === 6) {
+          torchesMounted.push({ pos: new THREE.Vector3(side * 25.4, 3.0, z), rotY: rot, scale: 1.25 });
+        }
+      }
+    }
 
-    stalagmiteCoords.forEach(sm => {
-      const mesh = new THREE.Mesh(new THREE.ConeGeometry(sm.r, sm.h, 6), this.caveRockMat);
-      mesh.position.set(sm.x, sm.h * 0.5, sm.z);
-      this.group.add(mesh);
+    // Divider Walls at z = 248 (Room 2 -> Room 3 Boss Sanctum Gateway)
+    for (let x of [-22, -18, -14, -10, -6, 6, 10, 14, 18, 22]) {
+      wallsArched.push({ pos: new THREE.Vector3(x, 0, 248), rotY: 0, sx: 1.0, sy: 1.7, sz: 1.0 });
+    }
+    window.worldAssets.spawnModel('dungeon/wall_doorway.glb', this.group, {
+      pos: new THREE.Vector3(0, 0, 248),
+      scale: { x: 2.2, y: 1.8, z: 1.5 }
     });
+
+    // 4. Grand Circular Perimeter Columns & Royal Banners in Boss Sanctum (Center (0, 268), Radius 19.5m)
+    for (let i = 0; i < 12; i++) {
+      const ang = (i * Math.PI * 2) / 12;
+      if (Math.abs(Math.sin(ang)) < 0.3 && Math.cos(ang) < 0) continue; // Keep North entry doorway clear!
+      const px = Math.sin(ang) * 19.2;
+      const pz = 268 + Math.cos(ang) * 19.2;
+      pillarsDecor.push({ pos: new THREE.Vector3(px, 0, pz), rotY: ang, scale: 1.35 });
+      if (i % 2 === 0) {
+        banners.push({ pos: new THREE.Vector3(Math.sin(ang) * 18.0, 2.2, 268 + Math.cos(ang) * 18.0), rotY: ang + Math.PI, scale: 1.3 });
+      }
+      torchesLit.push({ pos: new THREE.Vector3(Math.sin(ang) * 17.2, 0.4, 268 + Math.cos(ang) * 17.2), rotY: ang, scale: 1.25 });
+    }
+
+    // 5. Props in Vestibule & Crypt Alcoves (Crates, Barrels, Armory Table!)
+    crates.push(
+      { pos: new THREE.Vector3(-11, 0.08, 178), rotY: 0.4, scale: 0.9 },
+      { pos: new THREE.Vector3(11, 0.08, 186), rotY: -0.5, scale: 0.9 },
+      { pos: new THREE.Vector3(-12, 0.08, 198), rotY: 0.8, scale: 1.0 },
+      { pos: new THREE.Vector3(23, 0.08, 214), rotY: 0.2, scale: 0.95 }
+    );
+    barrels.push(
+      { pos: new THREE.Vector3(11.5, 0.08, 179), rotY: 0, scale: 0.85 },
+      { pos: new THREE.Vector3(-12, 0.08, 194), rotY: 0.6, scale: 0.85 },
+      { pos: new THREE.Vector3(20, 0.08, 232), rotY: -0.3, scale: 0.9 },
+      { pos: new THREE.Vector3(-23, 0.08, 215), rotY: 0.4, scale: 0.9 }
+    );
+
+    // East Crypt Vault Banquet / Armory Table & Wall Shields
+    window.worldAssets.spawnModel('dungeon/table_decorated.glb', this.group, {
+      pos: new THREE.Vector3(18, 0.08, 224),
+      rotY: Math.PI / 2,
+      scale: 0.9
+    });
+    window.worldAssets.spawnModel('dungeon/banner_shield_blue.glb', this.group, {
+      pos: new THREE.Vector3(25.2, 3.2, 224),
+      rotY: -Math.PI / 2,
+      scale: 1.4
+    });
+
+    // Flush ALL modular pieces through GPU InstancedMesh batches!
+    window.worldAssets.spawnInstanced('dungeon/floor_tile_large.glb', floorTiles, this.group);
+    window.worldAssets.spawnInstanced('dungeon/floor_tile_grate.glb', grateTiles, this.group);
+    window.worldAssets.spawnInstanced('dungeon/wall_arched.glb', wallsArched, this.group);
+    window.worldAssets.spawnInstanced('dungeon/wall_pillar.glb', wallsPillar, this.group);
+    window.worldAssets.spawnInstanced('dungeon/wall_broken.glb', wallsBroken, this.group);
+    window.worldAssets.spawnInstanced('dungeon/pillar_decorated.glb', pillarsDecor, this.group);
+    window.worldAssets.spawnInstanced('dungeon/torch_lit.glb', torchesLit, this.group, { castShadow: false });
+    window.worldAssets.spawnInstanced('dungeon/torch_mounted.glb', torchesMounted, this.group, { castShadow: false });
+    window.worldAssets.spawnInstanced('dungeon/banner_blue.glb', banners, this.group);
+    window.worldAssets.spawnInstanced('dungeon/crates_stacked.glb', crates, this.group);
+    window.worldAssets.spawnInstanced('dungeon/barrel_decorated.glb', barrels, this.group);
   }
 
-  buildCrystals() {
-    // 6. Bioluminescent Amethyst & Azure Crystal Sanctums
+  buildCrystalsAndRails() {
+    // 1. Glowing Bioluminescent Crystal Spires inside Room 2 Crystal Chasm & Room 3
     const crystalCoords = [
-      { x: -14, z: 98, color: 'purple', scale: 1.6 },
-      { x: 15, z: 102, color: 'cyan', scale: 1.7 },
-      { x: -17, z: 114, color: 'cyan', scale: 2.0 },
-      { x: 16, z: 122, color: 'purple', scale: 1.8 },
-      { x: -13, z: 134, color: 'purple', scale: 2.2 },
-      { x: 14, z: 140, color: 'cyan', scale: 2.4 },
-      { x: 0, z: 146, color: 'purple', scale: 2.8 } // Grand Boss Sanctum Crystal Spire
+      { x: -16, z: 210, color: 'cyan', scale: 1.9 },
+      { x: 16, z: 210, color: 'purple', scale: 1.9 },
+      { x: -24, z: 224, color: 'purple', scale: 2.2 },
+      { x: 24, z: 224, color: 'cyan', scale: 2.1 },
+      { x: -12, z: 238, color: 'purple', scale: 1.8 },
+      { x: 12, z: 238, color: 'cyan', scale: 1.8 },
+      { x: 0, z: 285, color: 'purple', scale: 2.8 }
     ];
 
     crystalCoords.forEach(c => {
-      this.buildCrystalCluster(c.x, 0, c.z, c.color, c.scale);
+      const cluster = new THREE.Group();
+      cluster.position.set(c.x, 0.08, c.z);
+      cluster.scale.set(c.scale, c.scale, c.scale);
+      const mat = c.color === 'purple' ? this.purpleCrystalMat : this.cyanCrystalMat;
+
+      const mainSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), mat);
+      mainSpire.scale.set(0.65, 2.5, 0.65);
+      mainSpire.position.y = 1.5;
+      cluster.add(mainSpire);
+
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2;
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), mat);
+        shard.scale.set(0.5, 1.7, 0.5);
+        shard.position.set(Math.sin(ang) * 0.8, 0.85, Math.cos(ang) * 0.8);
+        shard.rotation.set(Math.sin(ang) * 0.35, 0, Math.cos(ang) * 0.35);
+        cluster.add(shard);
+      }
+
+      this.crystals.push({ cluster });
+      this.group.add(cluster);
     });
-  }
 
-  buildCrystalCluster(x, y, z, colorType, scale = 1.0) {
-    const cluster = new THREE.Group();
-    cluster.position.set(x, y, z);
-    cluster.scale.set(scale, scale, scale);
-
-    const mat = colorType === 'purple' ? this.purpleCrystalMat : this.cyanCrystalMat;
-    const lightColor = colorType === 'purple' ? 0xa855f7 : 0x38bdf8;
-
-    // Main Crystal Spire
-    const mainSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), mat);
-    mainSpire.scale.set(0.65, 2.5, 0.65);
-    mainSpire.position.y = 1.5;
-    mainSpire.rotation.y = Math.random() * Math.PI;
-    cluster.add(mainSpire);
-
-    // 4 Surrounding Angled Shards
-    for (let i = 0; i < 4; i++) {
-      const ang = (i * Math.PI) / 2;
-      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), mat);
-      shard.scale.set(0.5, 1.8, 0.5);
-      shard.position.set(Math.sin(ang) * 0.85, 0.9, Math.cos(ang) * 0.85);
-      shard.rotation.set((Math.random() - 0.5) * 0.45, 0, (Math.random() - 0.5) * 0.45);
-      cluster.add(shard);
-    }
-
-    this.crystals.push({ cluster });
-
-    this.group.add(cluster);
-  }
-
-  buildDungeonProps() {
-    // 7. Abandoned Minecart Tracks running down the center corridor (z = 90 to 134)
-    const trackGeo = new THREE.BoxGeometry(0.12, 0.08, 44);
-    const tieGeo = new THREE.BoxGeometry(2.4, 0.1, 0.28);
-
+    // 2. Old Minecart Rails running through Vestibule (z: 174..200)
+    const trackGeo = new THREE.BoxGeometry(0.12, 0.08, 26);
     for (let rx of [-0.9, 0.9]) {
       const rail = new THREE.Mesh(trackGeo, this.ironMat);
-      rail.position.set(rx, 0.12, 112);
+      rail.position.set(rx, 0.14, 187);
       this.group.add(rail);
     }
-
-    for (let tz = 92; tz <= 134; tz += 2.2) {
+    const tieGeo = new THREE.BoxGeometry(2.3, 0.09, 0.28);
+    for (let tz = 175; tz <= 199; tz += 2.2) {
       const tie = new THREE.Mesh(tieGeo, this.timberMat);
-      tie.position.set(0, 0.06, tz);
+      tie.position.set(0, 0.09, tz);
       this.group.add(tie);
     }
 
-    // Broken Wooden Minecart with scattered gold and raw mana crystals
+    // Broken Wooden Minecart with Crystal Ore
     const cart = new THREE.Group();
-    cart.position.set(-1.8, 0.5, 118);
-    cart.rotation.y = 0.4;
-    const cartBody = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 1.4), this.timberMat);
-    cart.add(cartBody);
-    const rawOre = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), this.purpleCrystalMat);
-    rawOre.position.set(0, 0.5, 0);
-    cart.add(rawOre);
+    cart.position.set(-1.2, 0.55, 190);
+    cart.rotation.y = 0.35;
+    cart.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 1.4), this.timberMat));
+    const ore = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), this.purpleCrystalMat);
+    ore.position.y = 0.52;
+    cart.add(ore);
     this.group.add(cart);
-
-    // Hanging Medieval Gibbet Iron Cage at z = 120
-    const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.6, 8, 1, true), this.ironMat);
-    cage.position.set(3.5, 4.8, 120);
-    this.group.add(cage);
-    const cageChain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), this.ironMat);
-    cageChain.position.set(3.5, 6.4, 120);
-    this.group.add(cageChain);
   }
 
   buildBossSanctum() {
-    // 8. The Ancient Crystal Sanctum Arena (z = 136 to 148)
+    // Obsidian Boss Sanctum Dais centered at (0, 0, 268)
     const sanctumGroup = new THREE.Group();
-    sanctumGroup.position.set(0, 0, 142);
+    sanctumGroup.position.set(0, 0, 268);
 
-    // Circular Raised Stone Dais
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(14, 15, 0.35, 32), this.dungeonStoneMat);
+    const dais = new THREE.Mesh(new THREE.CylinderGeometry(13.5, 14.5, 0.35, 32), this.dungeonStoneMat);
     dais.position.y = 0.175;
     dais.receiveShadow = true;
     sanctumGroup.add(dais);
 
-    // Outer Runic Circle
-    const runeRing = new THREE.Mesh(new THREE.RingGeometry(12.5, 13.8, 32), this.goldRuneMat);
-    runeRing.position.y = 0.36;
+    const runeRing = new THREE.Mesh(new THREE.RingGeometry(12.2, 13.4, 32), this.goldRuneMat);
+    runeRing.position.y = 0.37;
     runeRing.rotation.x = -Math.PI / 2;
     sanctumGroup.add(runeRing);
 
-    // 4 Cardinal Monoliths
-    for (let i = 0; i < 4; i++) {
-      const ang = (i * Math.PI) / 2;
-      const mx = Math.sin(ang) * 12.0;
-      const mz = Math.cos(ang) * 12.0;
-
-      const monolith = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.5, 1.4), this.dungeonStoneMat);
-      monolith.position.set(mx, 3.25, mz);
-      sanctumGroup.add(monolith);
-
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), this.purpleCrystalMat);
-      gem.position.set(mx, 7.0, mz);
-      sanctumGroup.add(gem);
-    }
-
-    // Ancient Stone Altar in the Center
-    const altar = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.1, 1.8), this.dungeonStoneMat);
-    altar.position.set(0, 0.725, 0);
+    const altar = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 1.7), this.dungeonStoneMat);
+    altar.position.set(0, 0.72, 0);
     sanctumGroup.add(altar);
 
     const altarRelic = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), this.cyanCrystalMat);
-    altarRelic.position.set(0, 1.6, 0);
+    altarRelic.position.set(0, 1.65, 0);
     sanctumGroup.add(altarRelic);
 
-    // Single grand glowing boss sanctum arena light
-    const sanctumLight = new THREE.PointLight(0xa855f7, 1.8, 26);
-    sanctumLight.position.set(0, 5.0, 0);
-    sanctumGroup.add(sanctumLight);
-    this.crystals.push({ pLight: sanctumLight });
-
     this.group.add(sanctumGroup);
+  }
+
+  buildTreasureChests() {
+    if (!window.WorldMapConfig || !window.WorldMapConfig.TREASURE_CHESTS || !window.worldAssets) return;
+    window.WorldMapConfig.TREASURE_CHESTS.forEach(c => {
+      if (c.zone === 'dungeon') {
+        const g = window.worldAssets.createTreasureChestMesh(c, this.group, null);
+        this.chestEntries.push({ id: c.id, group: g });
+      }
+    });
+  }
+
+  registerChests(combatSystem) {
+    if (!combatSystem || !combatSystem.registerChestVisual) return;
+    this.chestEntries.forEach(entry => {
+      combatSystem.registerChestVisual(entry.id, entry.group);
+    });
   }
 
   getGroundMeshes() {
@@ -467,19 +369,17 @@ class MysticCaverns {
   }
 
   update(delta) {
-    // Bioluminescent crystal pulsing & torch flickering
     const time = Date.now() * 0.003;
     if (this.crystals) {
       this.crystals.forEach((c, idx) => {
         if (c.pLight) {
-          c.pLight.intensity = 1.2 + Math.sin(time + idx) * 0.35;
+          c.pLight.intensity = 1.6 + Math.sin(time + idx) * 0.35;
         }
       });
     }
-
     if (this.torches) {
-      this.torches.forEach(t => {
-        t.intensity = 1.3 + Math.sin(Date.now() * 0.015) * 0.35;
+      this.torches.forEach((t, idx) => {
+        t.intensity = 1.45 + Math.sin(Date.now() * 0.015 + idx) * 0.3;
       });
     }
   }

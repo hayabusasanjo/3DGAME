@@ -17,6 +17,7 @@ class EnvironmentSystem {
     this.currentWeather = 'CLEAR';
     this.rainParticles = null;
     this.townLamps = [];
+    this.worldGroups = {}; // { town, plains, dungeon, sky }
 
     this.createSkyAndStars();
     this.createRainSystem();
@@ -24,6 +25,10 @@ class EnvironmentSystem {
 
   setTownLamps(lamps) {
     this.townLamps = lamps || [];
+  }
+
+  setWorldGroups(groups) {
+    this.worldGroups = groups || {};
   }
 
   createSkyAndStars() {
@@ -100,14 +105,52 @@ class EnvironmentSystem {
     // 1. Advance Time
     this.timeOfDay = (this.timeOfDay + delta * this.timeSpeed) % 24.0;
     const hours = this.timeOfDay;
+    const inDungeon = playerPos && playerPos.z >= (window.WorldMapConfig ? window.WorldMapConfig.WORLD_BOUNDS.dungeonMinZ : 172.0);
+
+    // 2. Scene Isolation & Zero Sky Bleed Inside Mystic Crystal Caverns!
+    if (this.worldGroups) {
+      if (this.worldGroups.sky) this.worldGroups.sky.visible = !inDungeon;
+      if (this.worldGroups.town) this.worldGroups.town.visible = !inDungeon;
+      if (this.worldGroups.plains) this.worldGroups.plains.visible = !inDungeon;
+      if (this.worldGroups.dungeon) this.worldGroups.dungeon.visible = true;
+    }
+
+    if (this.scene && this.scene.fog) {
+      if (inDungeon) {
+        this.scene.fog.color.setHex(0x0b0f1d);
+        this.scene.fog.density = 0.014;
+      } else {
+        const mireZone = playerPos && playerPos.x < -55 && playerPos.z > 20;
+        const ridgeZone = playerPos && playerPos.x > 55 && playerPos.z > 20;
+        if (mireZone) {
+          this.scene.fog.color.setHex(0x6ee7b7);
+          this.scene.fog.density = 0.0028;
+        } else if (ridgeZone) {
+          this.scene.fog.color.setHex(0xfdba74);
+          this.scene.fog.density = 0.0024;
+        } else {
+          this.scene.fog.color.setHex(this.isNight ? 0x1e293b : 0x93c5fd);
+          this.scene.fog.density = 0.0020;
+        }
+      }
+    }
 
     // Check Day vs Night
     this.isNight = hours < 5.5 || hours >= 18.5;
 
-    // 2. Solar & Lunar Arc
-    // Sun reaches apex at 12:00 (midday)
+    // 3. Solar & Lunar Arc (Dimmed inside Dungeon so torches & crystals shine!)
     const sunAngle = ((hours - 6) / 24) * Math.PI * 2;
     const sunDistance = 140;
+
+    if (inDungeon) {
+      if (this.dirLight) this.dirLight.intensity = 0.12;
+      if (this.hemiLight) this.hemiLight.intensity = 0.25;
+      if (this.starMat) this.starMat.opacity = 0.0;
+      if (this.rainMat) this.rainMat.opacity = 0.0;
+      return;
+    }
+
+    if (this.hemiLight) this.hemiLight.intensity = 0.65;
 
     if (this.dirLight) {
       this.dirLight.position.set(

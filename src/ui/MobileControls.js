@@ -10,7 +10,7 @@ class MobileControls {
     this.mountSystem = mountSystem;
     this.inventorySystem = inventorySystem;
 
-    this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 1024);
+    this.isTouchDevice = (window.innerWidth <= 1024) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.activeTouchId = null;
     this.cameraTouchId = null;
     this.lastCamX = 0;
@@ -43,11 +43,11 @@ class MobileControls {
           }
         }
 
-        /* Top-Left Floating Chat Button */
+        /* Top-Left Floating Chat & Map Buttons (Positioned cleanly below Player Card!) */
         #mobile-chat-toggle-btn {
           position: absolute;
-          top: 14px;
-          left: 216px;
+          top: 94px;
+          left: 12px;
           width: 38px;
           height: 38px;
           border-radius: 50%;
@@ -67,6 +67,32 @@ class MobileControls {
         #mobile-chat-toggle-btn:active {
           transform: scale(0.92);
           background: #0284c7;
+        }
+
+        /* Top-Left Floating World Map Button (beside Chat Toggle) */
+        #mobile-map-toggle-btn {
+          position: absolute;
+          top: 94px;
+          left: 58px;
+          width: 38px;
+          height: 38px;
+          border-radius: 50%;
+          background: rgba(15, 23, 42, 0.90);
+          border: 2px solid #fbbf24;
+          color: white;
+          font-size: 18px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+          pointer-events: auto;
+          z-index: 60;
+          touch-action: manipulation;
+          cursor: pointer;
+        }
+        #mobile-map-toggle-btn:active {
+          transform: scale(0.92);
+          background: #d97706;
         }
 
         /* Virtual Joystick (Clean Bottom-Left, ZERO Overlap!) */
@@ -236,7 +262,7 @@ class MobileControls {
         }
         #m-btn-interact .m-btn-icon { font-size: 19px; }
 
-        /* Camera Swipe Touch Zone (Upper & Middle Screen only, safe from buttons!) */
+        /* Camera Swipe Touch Zone (Upper & Middle Screen only, safe from buttons & minimap!) */
         #mobile-camera-zone {
           position: fixed;
           top: 0;
@@ -245,12 +271,13 @@ class MobileControls {
           height: 65%;
           pointer-events: auto;
           touch-action: none;
-          z-index: 50;
+          z-index: 48;
         }
       </style>
 
-      <!-- Floating Chat Toggle for Mobile -->
+      <!-- Floating Chat & World Map Toggles for Mobile -->
       <button id="mobile-chat-toggle-btn" title="Open World Chat">💬</button>
+      <button id="mobile-map-toggle-btn" title="Open World Map">🗺️</button>
 
       <!-- Right Touch Area for Camera Pan -->
       <div id="mobile-camera-zone"></div>
@@ -304,6 +331,15 @@ class MobileControls {
     this.joystickStick = document.getElementById('mobile-joystick-stick');
     this.cameraZone = document.getElementById('mobile-camera-zone');
     this.chatToggleBtn = document.getElementById('mobile-chat-toggle-btn');
+    this.mapToggleBtn = document.getElementById('mobile-map-toggle-btn');
+
+    if (this.mapToggleBtn) {
+      this.mapToggleBtn.addEventListener('click', () => {
+        if (window.gameHUD && window.gameHUD.toggleWorldMap) {
+          window.gameHUD.toggleWorldMap();
+        }
+      });
+    }
 
     // Chat Toggle Logic
     if (this.chatToggleBtn) {

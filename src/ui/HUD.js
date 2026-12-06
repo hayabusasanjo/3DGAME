@@ -55,7 +55,6 @@ class GameHUD {
           pointer-events: none;
           color: white;
           font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-          z-index: 50;
         }
 
         /* Fullscreen Red Damage Vignette */
@@ -116,6 +115,7 @@ class GameHUD {
           position: absolute;
           top: 20px;
           left: 24px;
+          z-index: 52;
           background: rgba(15, 23, 42, 0.92);
           backdrop-filter: blur(14px);
           border: 1px solid rgba(255, 255, 255, 0.15);
@@ -219,6 +219,7 @@ class GameHUD {
           position: absolute;
           top: 150px;
           right: 20px;
+          z-index: 52;
           background: rgba(15, 23, 42, 0.92);
           backdrop-filter: blur(14px);
           border: 1px solid rgba(255, 255, 255, 0.15);
@@ -247,6 +248,7 @@ class GameHUD {
           position: absolute;
           top: 214px;
           right: 20px;
+          z-index: 52;
           background: rgba(15, 23, 42, 0.92);
           backdrop-filter: blur(14px);
           border: 1px solid #fbbf24;
@@ -1048,6 +1050,78 @@ class GameHUD {
           z-index: 100;
           pointer-events: auto;
         }
+
+        /* Interactive Fullscreen Kingdom World Map Modal ([M] & Mobile Map Button) */
+        #world-map-modal {
+          position: fixed;
+          inset: 0;
+          background: rgba(6, 10, 22, 0.92);
+          backdrop-filter: blur(18px);
+          display: none;
+          align-items: center;
+          justify-content: center;
+          z-index: 110;
+          pointer-events: auto;
+          padding: 16px;
+        }
+        .world-map-frame {
+          width: min(940px, 95vw);
+          max-height: 92vh;
+          background: linear-gradient(155deg, #0f172a, #1e293b);
+          border: 2px solid #38bdf8;
+          border-radius: 20px;
+          padding: 16px 20px;
+          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9), 0 0 35px rgba(56, 189, 248, 0.3);
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .world-map-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+          padding-bottom: 8px;
+        }
+        .world-map-header h2 {
+          font-size: 18px;
+          font-weight: 900;
+          color: #38bdf8;
+          letter-spacing: 1.5px;
+          margin: 0;
+        }
+        #world-map-canvas {
+          width: 100%;
+          height: auto;
+          max-height: 68vh;
+          border-radius: 14px;
+          border: 1px solid rgba(255, 255, 255, 0.15);
+          background: #09101f;
+          display: block;
+        }
+        .world-map-legend {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          font-size: 11px;
+          font-weight: 700;
+          color: #cbd5e1;
+          justify-content: center;
+          padding-top: 4px;
+        }
+        @media (max-width: 1024px), (pointer: coarse) {
+          .world-map-frame {
+            padding: 10px 14px !important;
+            border-radius: 14px !important;
+          }
+          .world-map-header h2 {
+            font-size: 14px !important;
+          }
+          .world-map-legend {
+            font-size: 9px !important;
+            gap: 8px !important;
+          }
+        }
         .waystone-box {
           width: 650px;
           max-width: 92%;
@@ -1136,25 +1210,25 @@ class GameHUD {
 
           /* 4. Scale down minimap */
           #minimap-container {
-            top: 10px !important;
+            top: 8px !important;
             right: 10px !important;
-            transform: scale(0.72);
+            transform: scale(0.66);
             transform-origin: top right;
           }
 
           /* 5. Tidy location & quest tracker pills so they NEVER collide with action buttons */
           .hud-location-pill {
-            top: 110px !important;
+            top: 90px !important;
             right: 10px !important;
-            transform: scale(0.75);
+            transform: scale(0.68);
             transform-origin: top right;
           }
           #quest-tracker-pill {
-            top: 155px !important;
+            top: 124px !important;
             right: 10px !important;
-            transform: scale(0.72);
+            transform: scale(0.58);
             transform-origin: top right;
-            max-width: 170px !important;
+            max-width: 195px !important;
           }
 
           /* 6. Hide reticle/crosshair on mobile */
@@ -1265,8 +1339,8 @@ class GameHUD {
         </div>
       </div>
 
-      <!-- Top-Right Minimap Radar & Time -->
-      <div id="minimap-container">
+      <!-- Top-Right Minimap Radar & Time (Click/Tap to open Full World Map) -->
+      <div id="minimap-container" title="Click or Press [M] for Full World Map" style="cursor: pointer;">
         <canvas id="minimap-canvas" width="124" height="124"></canvas>
         <div id="time-pill">☀️ 10:00</div>
       </div>
@@ -1343,6 +1417,7 @@ class GameHUD {
           <span class="hud-key-tag">1</span> 🧪 Potion: <span id="potion-count">2</span>
         </div>
         <div class="hud-slot" id="slot-mount" style="cursor: pointer;"><span class="hud-key-tag">T</span> 🐺 Mount</div>
+        <div class="hud-slot" id="slot-map" style="cursor: pointer;"><span class="hud-key-tag">M</span> 🗺️ Map</div>
         <div class="hud-slot" id="slot-inventory" style="cursor: pointer;"><span class="hud-key-tag">I</span> 🎒 Bag</div>
         <div class="hud-slot" id="slot-card" style="cursor: pointer;"><span class="hud-key-tag">C</span> Card</div>
         <div class="hud-slot" style="cursor: pointer;" title="Toggle Mouse Cursor Freedom"><span class="hud-key-tag">ALT</span> Cursor</div>
@@ -1548,6 +1623,28 @@ class GameHUD {
         </div>
       </div>
 
+      <!-- Fullscreen World Map Atlas Modal -->
+      <div id="world-map-modal">
+        <div class="world-map-frame">
+          <div class="world-map-header">
+            <div>
+              <h2>🗺️ KINGDOM OF AETHERIA • WORLD ATLAS</h2>
+              <div style="font-size: 10px; color: #94a3b8; letter-spacing: 1px;">REAL-TIME ROADS, BIOMES, WAYSTONES, TREASURE CHESTS &amp; PARTY TRACKER</div>
+            </div>
+            <button class="btn-claim" style="background: rgba(255,255,255,0.15); padding: 6px 14px;" onclick="window.gameHUD.toggleWorldMap(false)">✕ Close [M]</button>
+          </div>
+          <canvas id="world-map-canvas" width="880" height="500"></canvas>
+          <div class="world-map-legend">
+            <span><span style="color:#ffffff;">▲</span> You</span>
+            <span><span style="color:#34d399;">◆</span> Online Allies</span>
+            <span><span style="color:#38bdf8;">🌀</span> Waystones</span>
+            <span><span style="color:#fbbf24;">🧰</span> Unopened Chest</span>
+            <span><span style="color:#ef4444;">💀</span> Boss / Monsters</span>
+            <span><span style="color:#9c7b56;">▬</span> Main Roads &amp; Bridges</span>
+          </div>
+        </div>
+      </div>
+
       <!-- In-Game Settings Modal (ESC) (Phase 9) -->
       <div id="settings-modal">
         <div class="settings-box">
@@ -1593,11 +1690,12 @@ class GameHUD {
     this.hudElement = hud;
   }
 
-  setPlayerInfo(race, avatarIcon) {
+  setPlayerInfo(race, avatarIcon, heroName = null) {
     this.race = race;
-    document.getElementById('hud-player-name').innerText = race.toUpperCase();
+    const cleanName = (heroName && heroName.trim()) ? heroName.trim() : race.toUpperCase();
+    document.getElementById('hud-player-name').innerText = cleanName;
     document.getElementById('hud-avatar-icon').innerText = avatarIcon;
-    document.getElementById('plate-name').innerText = `${race.toUpperCase()} WANDERER`;
+    document.getElementById('plate-name').innerText = cleanName;
     document.getElementById('plate-race').innerText = race.toUpperCase();
     this.updateSkillSlots();
   }
@@ -1782,7 +1880,9 @@ class GameHUD {
 
     // Interaction key 'E'
     this.playerController.onInteract = () => {
-      if (this.nearbyBed) {
+      if (this.nearbyChest && this.combatSystem) {
+        this.combatSystem.openChest(this.nearbyChest);
+      } else if (this.nearbyBed) {
         this.playerController.sleepInBed(this.nearbyBed, this.combatSystem, this.environmentSystem);
       } else if (this.nearbyChair) {
         this.playerController.sitDown(this.nearbyChair);
@@ -1808,8 +1908,9 @@ class GameHUD {
       }
     };
 
-    // Keyboard Shortcuts
+    // Keyboard Shortcuts (Guard against typing in chat or input boxes)
     window.addEventListener('keydown', (e) => {
+      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
       if (e.code === 'KeyC') {
         const modal = document.getElementById('card-modal');
         if (modal.style.display === 'flex') {
@@ -1819,6 +1920,8 @@ class GameHUD {
         }
       } else if (e.code === 'KeyI') {
         this.toggleInventory();
+      } else if (e.code === 'KeyM') {
+        this.toggleWorldMap();
       }
     });
 
@@ -1853,6 +1956,16 @@ class GameHUD {
       slotInv.addEventListener('click', () => {
         this.toggleInventory();
       });
+    }
+
+    // World Map hotbar slot & Minimap click/tap
+    const slotMap = document.getElementById('slot-map');
+    if (slotMap) {
+      slotMap.addEventListener('click', () => this.toggleWorldMap());
+    }
+    const minimapEl = document.getElementById('minimap-container');
+    if (minimapEl) {
+      minimapEl.addEventListener('click', () => this.toggleWorldMap());
     }
 
     // Card slot hotbar
@@ -2423,7 +2536,291 @@ class GameHUD {
     }
   }
 
-  // Minimap Radar Rendering
+  toggleWorldMap(forceState = null) {
+    const modal = document.getElementById('world-map-modal');
+    if (!modal) return;
+    const isOpen = modal.style.display === 'flex';
+    const nextOpen = (forceState !== null) ? forceState : !isOpen;
+    if (nextOpen) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      this.renderWorldMap();
+      modal.style.display = 'flex';
+    } else {
+      modal.style.display = 'none';
+    }
+  }
+
+  renderWorldMap() {
+    const canvas = document.getElementById('world-map-canvas');
+    if (!canvas || !window.WorldMapConfig) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const cfg = window.WorldMapConfig;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Left Panel: Overworld Kingdom (x: -170..170, z: -30..172)
+    // Right Panel: Subterranean Mystic Crystal Caverns (x: -32..32, z: 170..292)
+    const owRect = { x: 14, y: 14, w: 580, h: H - 28 };
+    const dgRect = { x: 608, y: 14, w: W - 622, h: H - 28 };
+
+    const toOW = (wx, wz) => ({
+      x: owRect.x + ((wx + 170) / 340) * owRect.w,
+      y: owRect.y + ((wz + 30) / 202) * owRect.h
+    });
+    const toDG = (wx, wz) => ({
+      x: dgRect.x + ((wx + 32) / 64) * dgRect.w,
+      y: dgRect.y + ((wz - 170) / 122) * dgRect.h
+    });
+
+    // --- 1. OVERWORLD BIOMES ---
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(owRect.x, owRect.y, owRect.w, owRect.h);
+    ctx.clip();
+
+    // Base Starlight Meadow Green
+    ctx.fillStyle = '#144d2a';
+    ctx.fillRect(owRect.x, owRect.y, owRect.w, owRect.h);
+
+    // West Emerald Mistwood & Mire Tint
+    const mireTL = toOW(-170, 15);
+    const mireBR = toOW(-48, 170);
+    ctx.fillStyle = '#0d3d33';
+    ctx.fillRect(mireTL.x, mireTL.y, mireBR.x - mireTL.x, mireBR.y - mireTL.y);
+
+    // East Crimson Canyon & Goblin Ridge Tint
+    const gobTL = toOW(48, 15);
+    const gobBR = toOW(170, 170);
+    ctx.fillStyle = '#4a2b17';
+    ctx.fillRect(gobTL.x, gobTL.y, gobBR.x - gobTL.x, gobBR.y - gobTL.y);
+
+    // South Highlands Approach Tint
+    const highTL = toOW(-170, 88);
+    const highBR = toOW(170, 172);
+    ctx.fillStyle = 'rgba(30, 58, 95, 0.35)';
+    ctx.fillRect(highTL.x, highTL.y, highBR.x - highTL.x, highBR.y - highTL.y);
+
+    // Slime Mire Lagoon Circle
+    const mireC = toOW(-105, 68);
+    ctx.fillStyle = '#0f766e';
+    ctx.beginPath();
+    ctx.arc(mireC.x, mireC.y, (18 / 340) * owRect.w, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Goblin Fortress Palisade Circle
+    const gobC = toOW(105, 68);
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(gobC.x, gobC.y, (17 / 340) * owRect.w, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Crystal River
+    const rivTop = toOW(-170, cfg.RIVER.zCenter - cfg.RIVER.halfWidth);
+    const rivBot = toOW(170, cfg.RIVER.zCenter + cfg.RIVER.halfWidth);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(rivTop.x, rivTop.y, owRect.w, rivBot.y - rivTop.y);
+
+    // Road Network
+    ctx.strokeStyle = '#b48a5a';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    cfg.ROADS.forEach(road => {
+      ctx.beginPath();
+      road.points.forEach((pt, idx) => {
+        const p = toOW(pt[0], pt[1]);
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+    });
+
+    // 3 River Bridges
+    cfg.BRIDGES.forEach(b => {
+      const p1 = toOW(b.x - b.halfWidth, b.z - b.length * 0.5);
+      const p2 = toOW(b.x + b.halfWidth, b.z + b.length * 0.5);
+      ctx.fillStyle = b.style === 'wood' ? '#78350f' : '#94a3b8';
+      ctx.fillRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+    });
+
+    // Capital Town Safe Zone & District Buildings
+    const capCenter = toOW(0, -3);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.arc(capCenter.x, capCenter.y, (22 / 340) * owRect.w, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Citadel Dungeon Gatehouse Marker
+    const gateP = toOW(0, 168);
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(gateP.x - 16, gateP.y - 6, 32, 10);
+
+    // Labels for Overworld Biomes
+    ctx.font = 'bold 11px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    const labels = [
+      { x: 0, z: -22, text: '🏰 CAPITAL AETHERIA (SAFE)', color: '#7dd3fc' },
+      { x: 0, z: 72, text: '🌾 WHISPERING MEADOWS (Lv.1-4)', color: '#86efac' },
+      { x: -24, z: 24, text: '🌾 Windmill Farm', color: '#fef08a' },
+      { x: -105, z: 46, text: '🐸 SLIME MIRE & MISTWOOD (Lv.3-5)', color: '#34d399' },
+      { x: 105, z: 40, text: '⛺ GOBLIN FORTRESS (Lv.5-7)', color: '#fbbf24' },
+      { x: 0, z: 120, text: '⛰️ SILVERSTREAM & CITADEL PASS (Lv.5-8)', color: '#93c5fd' },
+      { x: 0, z: 162, text: '🕳️ CAVERNS GATEHOUSE', color: '#d8b4fe' }
+    ];
+    labels.forEach(l => {
+      const p = toOW(l.x, l.z);
+      ctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
+      const tw = ctx.measureText(l.text).width + 10;
+      ctx.fillRect(p.x - tw / 2, p.y - 9, tw, 15);
+      ctx.fillStyle = l.color;
+      ctx.fillText(l.text, p.x, p.y + 2);
+    });
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(owRect.x, owRect.y, owRect.w, owRect.h);
+
+    // --- 2. DUNGEON REALM BLUEPRINT ---
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(dgRect.x, dgRect.y, dgRect.w, dgRect.h);
+    ctx.clip();
+
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(dgRect.x, dgRect.y, dgRect.w, dgRect.h);
+
+    // Room 1 Floor Blueprint
+    const r1a = toDG(-15, 172), r1b = toDG(15, 204);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(r1a.x, r1a.y, r1b.x - r1a.x, r1b.y - r1a.y);
+
+    // Room 2 Crystal Chasm Blueprint
+    const r2a = toDG(-26, 204), r2b = toDG(26, 248);
+    ctx.fillStyle = '#242c44';
+    ctx.fillRect(r2a.x, r2a.y, r2b.x - r2a.x, r2b.y - r2a.y);
+
+    // Room 3 Boss Sanctum Blueprint
+    const r3c = toDG(0, 268);
+    ctx.fillStyle = '#2d1e42';
+    ctx.beginPath();
+    ctx.arc(r3c.x, r3c.y, (19.5 / 64) * dgRect.w, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dungeon Borders
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r1a.x, r1a.y, r1b.x - r1a.x, r1b.y - r1a.y);
+    ctx.strokeRect(r2a.x, r2a.y, r2b.x - r2a.x, r2b.y - r2a.y);
+    ctx.stroke();
+
+    ctx.font = 'bold 10px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    const dgTitle = 'MYSTIC CRYSTAL CAVERNS';
+    const dgTw = ctx.measureText(dgTitle).width + 10;
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.88)';
+    ctx.fillRect(dgRect.x + dgRect.w / 2 - dgTw / 2, dgRect.y + 4, dgTw, 14);
+    ctx.fillStyle = '#d8b4fe';
+    ctx.fillText(dgTitle, dgRect.x + dgRect.w / 2, dgRect.y + 14);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('1. Citadel Vestibule', dgRect.x + dgRect.w / 2, toDG(0, 188).y);
+    ctx.fillText('2. Crystal Crossing', dgRect.x + dgRect.w / 2, toDG(0, 226).y);
+    ctx.fillStyle = '#f87171';
+    ctx.fillText('3. GOLEM SANCTUM', dgRect.x + dgRect.w / 2, toDG(0, 268).y - 16);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(dgRect.x, dgRect.y, dgRect.w, dgRect.h);
+
+    // --- 3. SHARED DYNAMIC ENTITIES (Chests, Waystones, Monsters, Friends, Self) ---
+    const projectPoint = (wx, wz) => (wz >= 171 ? toDG(wx, wz) : toOW(wx, wz));
+
+    // Unopened Treasure Chests
+    if (cfg.TREASURE_CHESTS) {
+      cfg.TREASURE_CHESTS.forEach(c => {
+        if (this.combatSystem && this.combatSystem.openedChests && this.combatSystem.openedChests.has(c.id)) return;
+        const p = projectPoint(c.x, c.z);
+        ctx.fillStyle = c.tier === 'gold' ? '#fbbf24' : '#38bdf8';
+        ctx.fillRect(p.x - 3.5, p.y - 3.5, 7, 7);
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(p.x - 3.5, p.y - 3.5, 7, 7);
+      });
+    }
+
+    // Waystones
+    cfg.WAYSTONES.forEach(w => {
+      const p = projectPoint(w.x, w.z);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Monsters & Bosses
+    if (this.combatSystem && this.combatSystem.monsters) {
+      this.combatSystem.monsters.forEach(m => {
+        if (m.isDead) return;
+        const p = projectPoint(m.position.x, m.position.z);
+        ctx.fillStyle = m.isBoss ? '#fbbf24' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, m.isBoss ? 5.5 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        if (m.isBoss) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      });
+    }
+
+    // Online Friends / Party Members
+    if (window.multiplayerSystem && window.multiplayerSystem.remotePlayers) {
+      window.multiplayerSystem.remotePlayers.forEach(rp => {
+        if (!rp || !rp.container) return;
+        const p = projectPoint(rp.container.position.x, rp.container.position.z);
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(rp.name, p.x, p.y - 7);
+      });
+    }
+
+    // Self Player Marker
+    const pPos = this.playerController.position;
+    const pSelf = projectPoint(pPos.x, pPos.z);
+    ctx.save();
+    ctx.translate(pSelf.x, pSelf.y);
+    ctx.rotate(-this.playerController.rotationY + Math.PI);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(5, 6);
+    ctx.lineTo(0, 3);
+    ctx.lineTo(-5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Minimap Radar Rendering (Upgraded Geographic Map with Roads, River, Bridges, Chests & Allies)
   updateMinimap() {
     const canvas = document.getElementById('minimap-canvas');
     if (!canvas) return;
@@ -2433,33 +2830,94 @@ class GameHUD {
     const cx = w / 2;
     const cy = h / 2;
 
+    const pPos = this.playerController.position;
+    const pRotY = this.playerController.rotationY;
+    const scale = 1.05; // Slightly wider radar range (~58m radius!)
+    const inDungeon = pPos.z >= 171;
+
     ctx.clearRect(0, 0, w, h);
 
-    // Dark Radar Background
-    ctx.fillStyle = '#090d16';
+    // Biome tint backdrop
+    ctx.fillStyle = inDungeon ? '#111626' : (pPos.x < -48 && pPos.z > 15 ? '#0d362d' : (pPos.x > 48 && pPos.z > 15 ? '#362112' : '#133a24'));
     ctx.fillRect(0, 0, w, h);
 
-    // Concentric Range Rings (15m, 30m, 45m)
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+    if (!inDungeon && window.WorldMapConfig) {
+      const cfg = window.WorldMapConfig;
+
+      // Crystal River band
+      const riverY = cy + (cfg.RIVER.zCenter - pPos.z) * scale;
+      const riverH = cfg.RIVER.halfWidth * 2 * scale;
+      if (riverY + riverH > 0 && riverY - riverH < h) {
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(0, riverY - riverH / 2, w, riverH);
+      }
+
+      // Road Network
+      ctx.strokeStyle = '#9c7b56';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      cfg.ROADS.forEach(road => {
+        ctx.beginPath();
+        road.points.forEach((pt, idx) => {
+          const rx = cx + (pt[0] - pPos.x) * scale;
+          const ry = cy + (pt[1] - pPos.z) * scale;
+          if (idx === 0) ctx.moveTo(rx, ry);
+          else ctx.lineTo(rx, ry);
+        });
+        ctx.stroke();
+      });
+
+      // Capital Plaza Circle & City Center
+      const pX = cx + (0 - pPos.x) * scale;
+      const pZ = cy + (0 - pPos.z) * scale;
+      if (pX > -40 && pX < w + 40 && pZ > -40 && pZ < h + 40) {
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(pX, pZ, 15 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(cx + (-7 - pPos.x) * scale, cy + (-24 - pPos.z) * scale, 14 * scale, 14 * scale);
+      }
+
+      // Bridges
+      cfg.BRIDGES.forEach(b => {
+        const bx = cx + (b.x - b.halfWidth - pPos.x) * scale;
+        const bz = cy + (b.z - b.length * 0.5 - pPos.z) * scale;
+        ctx.fillStyle = b.style === 'wood' ? '#78350f' : '#94a3b8';
+        ctx.fillRect(bx, bz, b.halfWidth * 2 * scale, b.length * scale);
+      });
+    }
+
+    // Concentric Radar Rings
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
     ctx.lineWidth = 1;
-    for (let r of [18, 36, 54]) {
+    for (let r of [20, 40, 56]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    const pPos = this.playerController.position;
-    const pRotY = this.playerController.rotationY;
-    const scale = 1.35; // 1m = 1.35 pixels
+    // Treasure Chests (Gold squares)
+    if (window.WorldMapConfig && window.WorldMapConfig.TREASURE_CHESTS) {
+      window.WorldMapConfig.TREASURE_CHESTS.forEach(c => {
+        if (this.combatSystem && this.combatSystem.openedChests && this.combatSystem.openedChests.has(c.id)) return;
+        const dx = (c.x - pPos.x) * scale;
+        const dz = (c.z - pPos.z) * scale;
+        if (dx * dx + dz * dz < 56 * 56) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(cx + dx - 2.5, cy + dz - 2.5, 5, 5);
+        }
+      });
+    }
 
-    // Render Monsters (Red dots)
+    // Monsters (Red dots / Boss ring)
     if (this.combatSystem && this.combatSystem.monsters) {
       ctx.fillStyle = '#ef4444';
       this.combatSystem.monsters.forEach(m => {
         if (m.isDead) return;
         const dx = (m.position.x - pPos.x) * scale;
         const dz = (m.position.z - pPos.z) * scale;
-        if (dx * dx + dz * dz < 54 * 54) {
+        if (dx * dx + dz * dz < 56 * 56) {
           ctx.beginPath();
           ctx.arc(cx + dx, cy + dz, m.isBoss ? 4.5 : 2.5, 0, Math.PI * 2);
           ctx.fill();
@@ -2467,13 +2925,13 @@ class GameHUD {
       });
     }
 
-    // Render Waystones (Cyan dots)
+    // Waystones (Cyan rings)
     if (this.waystoneSystem && this.waystoneSystem.waystones) {
       ctx.fillStyle = '#38bdf8';
       this.waystoneSystem.waystones.forEach(ws => {
         const dx = (ws.pos.x - pPos.x) * scale;
         const dz = (ws.pos.z - pPos.z) * scale;
-        if (dx * dx + dz * dz < 54 * 54) {
+        if (dx * dx + dz * dz < 56 * 56) {
           ctx.beginPath();
           ctx.arc(cx + dx, cy + dz, 3.5, 0, Math.PI * 2);
           ctx.fill();
@@ -2481,7 +2939,22 @@ class GameHUD {
       });
     }
 
-    // Render NPCs (Gold dots)
+    // Online Friends (Emerald dots)
+    if (window.multiplayerSystem && window.multiplayerSystem.remotePlayers) {
+      ctx.fillStyle = '#34d399';
+      window.multiplayerSystem.remotePlayers.forEach(rp => {
+        if (!rp || !rp.container) return;
+        const dx = (rp.container.position.x - pPos.x) * scale;
+        const dz = (rp.container.position.z - pPos.z) * scale;
+        if (dx * dx + dz * dz < 56 * 56) {
+          ctx.beginPath();
+          ctx.arc(cx + dx, cy + dz, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    // NPCs (Gold dots)
     ctx.fillStyle = '#fbbf24';
     const npcs = [
       this.town.npcPosition,
@@ -2496,9 +2969,9 @@ class GameHUD {
     npcs.forEach(pos => {
       const dx = (pos.x - pPos.x) * scale;
       const dz = (pos.z - pPos.z) * scale;
-      if (dx * dx + dz * dz < 54 * 54) {
+      if (dx * dx + dz * dz < 56 * 56) {
         ctx.beginPath();
-        ctx.arc(cx + dx, cy + dz, 3, 0, Math.PI * 2);
+        ctx.arc(cx + dx, cy + dz, 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
     });
@@ -2545,6 +3018,7 @@ class GameHUD {
     const promptText = document.getElementById('prompt-text');
 
     // Reset interaction flags
+    this.nearbyChest = (this.combatSystem && this.combatSystem.getNearbyChest) ? this.combatSystem.getNearbyChest(playerPos) : null;
     this.isNearWaystone = this.waystoneSystem ? this.waystoneSystem.checkProximity(playerPos) : null;
     this.isNearGuard = false;
     this.isNearAlchemist = false;
@@ -2587,6 +3061,9 @@ class GameHUD {
       promptEl.style.display = 'flex';
     } else if (this.playerController.isSleeping) {
       promptText.innerText = 'Wake Up [WASD or Space]';
+      promptEl.style.display = 'flex';
+    } else if (this.nearbyChest) {
+      promptText.innerText = `Open ${this.nearbyChest.name} [E]`;
       promptEl.style.display = 'flex';
     } else if (this.nearbyBed) {
       promptText.innerText = `Sleep & Rest [E] (${this.nearbyBed.name || 'Bed'})`;
@@ -2634,59 +3111,19 @@ class GameHUD {
       promptEl.style.display = 'none';
     }
 
-    // 2. Zone Detection & Announcements (Dungeon vs Plains vs Guild vs Plaza)
-    if (playerPos.z >= 88.0) {
-      if (this.currentZone !== 'dungeon') {
-        this.currentZone = 'dungeon';
-        document.getElementById('hud-location-title').innerText = '🕳️ MYSTIC CRYSTAL CAVERNS';
-        document.getElementById('hud-location-sub').innerText = 'Dungeon Zone • Danger Lv. 5+';
-        document.getElementById('hud-location-pill').style.borderColor = '#c084fc';
-        this.triggerZoneBanner('🕳️ MYSTIC CRYSTAL CAVERNS', 'Danger Level 5+ • Ancient Mines & Crystal Sanctum');
-      }
-    } else if (playerPos.z < -9.8 && Math.abs(playerPos.x) < 6.8) {
-      if (this.currentZone !== 'guild') {
-        this.currentZone = 'guild';
-        document.getElementById('hud-location-title').innerText = "🏰 ADVENTURER'S GUILD HALL";
-        document.getElementById('hud-location-sub').innerText = 'Grand Reception & Tavern (Safe Zone)';
-        document.getElementById('hud-location-pill').style.borderColor = '#fbbf24';
-        this.triggerZoneBanner("🏰 ADVENTURER'S GUILD HALL", 'Grand Reception & Tavern • Safe Zone');
-      }
-    } else if (playerPos.z > 14.5) {
-      if (playerPos.x < -24 && playerPos.z > 36 && playerPos.z < 76) {
-        if (this.currentZone !== 'mire') {
-          this.currentZone = 'mire';
-          document.getElementById('hud-location-title').innerText = '🐸 SLIME MIRE HOLLOW';
-          document.getElementById('hud-location-sub').innerText = 'Sunken Ruins & King Slime Arena';
-          document.getElementById('hud-location-pill').style.borderColor = '#10b981';
-          this.triggerZoneBanner('🐸 SLIME MIRE HOLLOW', 'Danger Level 5 • Sunken Ruins & King Slime Arena');
-        }
-      } else if (playerPos.x > 24 && playerPos.z > 36 && playerPos.z < 76) {
-        if (this.currentZone !== 'ridge') {
-          this.currentZone = 'ridge';
-          document.getElementById('hud-location-title').innerText = '⛺ GOBLIN RIDGE OUTPOST';
-          document.getElementById('hud-location-sub').innerText = 'Warband Camp & Watchtower';
-          document.getElementById('hud-location-pill').style.borderColor = '#f59e0b';
-          this.triggerZoneBanner('⛺ GOBLIN RIDGE OUTPOST', 'Danger Level 5 • Warband Camp & Watchtower');
-        }
-      } else if (this.currentZone !== 'plains') {
-        this.currentZone = 'plains';
-        document.getElementById('hud-location-title').innerText = '🌾 WHISPERING PLAINS';
-        document.getElementById('hud-location-sub').innerText = 'Danger Lv. 1-5 • Hunting Field';
-        document.getElementById('hud-location-pill').style.borderColor = '#22c55e';
-        this.triggerZoneBanner('🌾 WHISPERING PLAINS', 'Danger Level 1-5 • Hunting Field');
-      }
-    } else {
-      if (this.currentZone !== 'town') {
-        this.currentZone = 'town';
-        document.getElementById('hud-location-title').innerText = '🏰 AETHERIA: CAPITAL PLAZA';
-        document.getElementById('hud-location-sub').innerText = 'Town Center (Safe Zone)';
-        document.getElementById('hud-location-pill').style.borderColor = 'rgba(255, 255, 255, 0.15)';
-        this.triggerZoneBanner('🏰 CAPITAL PLAZA', 'Town Center • Safe Zone');
-      }
+    // 2. Unified Zone Detection & Announcements (Powered by WorldMapConfig!)
+    const activeZone = window.WorldMapConfig ? window.WorldMapConfig.getZoneAt(playerPos.x, playerPos.z) : null;
+    if (activeZone && this.currentZone !== activeZone.id) {
+      this.currentZone = activeZone.id;
+      document.getElementById('hud-location-title').innerText = activeZone.name;
+      document.getElementById('hud-location-sub').innerText = activeZone.sub;
+      document.getElementById('hud-location-pill').style.borderColor = activeZone.color;
+      this.triggerZoneBanner(activeZone.name, activeZone.sub);
     }
 
-    // 3. Update Boss Health Bar (King Slime in Ruins or Ancient Golem in Caverns)
+    // 3. Update Boss Health Bar (King Slime, Goblin Warchief, or Ancient Crystal Golem)
     const kingSlime = this.combatSystem ? this.combatSystem.boss : null;
+    const warchiefBoss = this.combatSystem ? this.combatSystem.warchiefBoss : null;
     const golemBoss = this.combatSystem ? this.combatSystem.dungeonBoss : null;
     const bossHud = document.getElementById('boss-hud');
     const bossTitle = document.getElementById('boss-title');
@@ -2697,6 +3134,10 @@ class GameHUD {
       activeFightingBoss = golemBoss;
       if (bossTitle) bossTitle.innerText = '👑 ANCIENT CRYSTAL GOLEM';
       if (bossLvlTag) bossLvlTag.innerText = 'LVL 8 DUNGEON BOSS';
+    } else if (warchiefBoss && !warchiefBoss.isDead && playerPos.distanceTo(warchiefBoss.position) < 26.0) {
+      activeFightingBoss = warchiefBoss;
+      if (bossTitle) bossTitle.innerText = '👑 GOBLIN WARCHIEF';
+      if (bossLvlTag) bossLvlTag.innerText = 'LVL 6 CANYON BOSS';
     } else if (kingSlime && !kingSlime.isDead && playerPos.distanceTo(kingSlime.position) < 26.0) {
       activeFightingBoss = kingSlime;
       if (bossTitle) bossTitle.innerText = '👑 KING SLIME';
@@ -2711,17 +3152,21 @@ class GameHUD {
       bossHud.style.display = 'none';
     }
 
-    // 4. Update BGM Track based on Region & Boss Encounter
+    // 4. Update BGM Track cleanly across ALL Regions (Fixes Mire/Ridge town music bug!)
     if (window.soundFX && window.soundFX.setBGMTrack) {
       if (activeFightingBoss) {
         window.soundFX.setBGMTrack('boss');
-      } else if (this.currentZone === 'dungeon') {
-        window.soundFX.setBGMTrack('dungeon');
-      } else if (this.currentZone === 'plains') {
-        window.soundFX.setBGMTrack('plains');
+      } else if (activeZone && activeZone.bgm) {
+        window.soundFX.setBGMTrack(activeZone.bgm);
       } else {
         window.soundFX.setBGMTrack('town');
       }
+    }
+
+    // Live-refresh Fullscreen World Map if currently open
+    const mapModal = document.getElementById('world-map-modal');
+    if (mapModal && mapModal.style.display === 'flex') {
+      this.renderWorldMap();
     }
 
     // 5. Update Minimap Radar & Time Indicator

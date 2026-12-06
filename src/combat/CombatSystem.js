@@ -29,6 +29,10 @@ class CombatSystem {
     // Active entities
     this.monsters = [];
     this.boss = null;
+    this.warchiefBoss = null;
+    this.dungeonBoss = null;
+    this.openedChests = new Set();
+    this.chestMeshes = new Map();
     this.projectiles = [];
     this.lootDrops = [];
     this.slashEffects = [];
@@ -116,101 +120,97 @@ class CombatSystem {
       this.monsters = [];
     }
     this.boss = null;
+    this.warchiefBoss = null;
     this.dungeonBoss = null;
 
-    // 1. Central Meadow Path (Level 1 Azure Slimes & Level 3 Horned Rabbits)
-    const azureSpawns = [
-      { id: 'slime_azure_0', pos: new THREE.Vector3(-6, 0.05, 28) },
-      { id: 'slime_azure_1', pos: new THREE.Vector3(7, 0.05, 32) }
-    ];
-    azureSpawns.forEach(item => {
-      const slime = new SlimeMonster(this.scene, this.damageSystem, { id: item.id, type: 'azure', spawnPos: item.pos });
-      slime.id = item.id;
-      slime.onDeath = (m) => this.handleMonsterDeath(m);
-      this.monsters.push(slime);
-    });
+    const spawns = (window.WorldMapConfig && window.WorldMapConfig.MONSTER_SPAWNS) ? window.WorldMapConfig.MONSTER_SPAWNS : [];
+    const getH = (x, z) => (window.WorldMapConfig ? window.WorldMapConfig.getHeightAt(x, z) : 0.05);
 
-    const rabbitSpawns = [
-      { id: 'rabbit_0', pos: new THREE.Vector3(-8, 0.05, 42) },
-      { id: 'rabbit_1', pos: new THREE.Vector3(9, 0.05, 46) }
-    ];
-    rabbitSpawns.forEach(item => {
-      const rabbit = new HornedRabbitMonster(this.scene, this.damageSystem, { id: item.id, spawnPos: item.pos });
-      rabbit.id = item.id;
-      rabbit.onDeath = (m) => this.handleMonsterDeath(m);
-      this.monsters.push(rabbit);
-    });
+    spawns.forEach(s => {
+      const pos = new THREE.Vector3(s.x, getH(s.x, s.z), s.z);
+      let m = null;
+      const cfg = { id: s.id, name: s.name, level: s.level, maxHp: s.maxHp, attackPower: s.attackPower, spawnPos: pos };
 
-    // 2. South-West Zone: Slime Mire & King Slime Hollow (x: -45, z: 55)
-    // Emerald Slime Minions guarding the marsh
-    const emeraldSpawns = [
-      { id: 'slime_emerald_0', pos: new THREE.Vector3(-36, 0.05, 50) },
-      { id: 'slime_emerald_1', pos: new THREE.Vector3(-52, 0.05, 60) }
-    ];
-    emeraldSpawns.forEach(item => {
-      const slime = new SlimeMonster(this.scene, this.damageSystem, { id: item.id, type: 'emerald', spawnPos: item.pos });
-      slime.id = item.id;
-      slime.onDeath = (m) => this.handleMonsterDeath(m);
-      this.monsters.push(slime);
-    });
+      if (s.kind === 'slime_azure') {
+        m = new SlimeMonster(this.scene, this.damageSystem, { ...cfg, type: 'azure' });
+      } else if (s.kind === 'slime_emerald') {
+        m = new SlimeMonster(this.scene, this.damageSystem, { ...cfg, type: 'emerald' });
+      } else if (s.kind === 'rabbit') {
+        m = new HornedRabbitMonster(this.scene, this.damageSystem, cfg);
+      } else if (s.kind === 'king_slime') {
+        m = new KingSlimeBoss(this.scene, this.damageSystem, cfg);
+        this.boss = m;
+      } else if (s.kind === 'goblin') {
+        m = new GoblinScoutMonster(this.scene, this.damageSystem, cfg);
+      } else if (s.kind === 'goblin_warchief') {
+        m = new GoblinWarchiefBoss(this.scene, this.damageSystem, cfg);
+        this.warchiefBoss = m;
+      } else if (s.kind === 'spider') {
+        m = new CrystalSpiderMonster(this.scene, this.damageSystem, cfg);
+      } else if (s.kind === 'golem') {
+        m = new AncientCrystalGolemBoss(this.scene, this.damageSystem, cfg);
+        this.dungeonBoss = m;
+      }
 
-    // Level 5 King Slime Mini-Boss in the center of the Slime Mire Arena!
-    const kingSlime = new KingSlimeBoss(this.scene, this.damageSystem, {
-      id: 'boss_king_slime',
-      spawnPos: new THREE.Vector3(-45, 0.05, 55)
+      if (m) {
+        m.id = s.id;
+        m.onDeath = (deadM) => this.handleMonsterDeath(deadM);
+        this.monsters.push(m);
+      }
     });
-    kingSlime.id = 'boss_king_slime';
-    kingSlime.onDeath = (m) => this.handleMonsterDeath(m);
-    this.monsters.push(kingSlime);
-    this.boss = kingSlime;
+  }
 
-    // 3. North-East Zone: Goblin Ridge & Warband Encampment (x: 45, z: 58)
-    // Level 5 KayKit Goblin Scouts patrolling their war camp
-    const goblinSpawns = [
-      { id: 'goblin_0', pos: new THREE.Vector3(42, 0.05, 52) },
-      { id: 'goblin_1', pos: new THREE.Vector3(48, 0.05, 62) }
-    ];
-    goblinSpawns.forEach(item => {
-      const goblin = new GoblinScoutMonster(this.scene, this.damageSystem, { id: item.id, spawnPos: item.pos });
-      goblin.id = item.id;
-      goblin.onDeath = (m) => this.handleMonsterDeath(m);
-      this.monsters.push(goblin);
-    });
+  registerChestVisual(chestId, rootGroup) {
+    this.chestMeshes.set(chestId, rootGroup);
+  }
 
-    // 4. Far North: Mystic Crystal Caverns (Dungeon Zone, z: 88 to 148)
-    const spiderSpawns = [
-      { id: 'spider_0', pos: new THREE.Vector3(-9, 0.05, 108) },
-      { id: 'spider_1', pos: new THREE.Vector3(10, 0.05, 118) }
-    ];
-    spiderSpawns.forEach(item => {
-      const spider = new CrystalSpiderMonster(this.scene, this.damageSystem, { id: item.id, spawnPos: item.pos });
-      spider.id = item.id;
-      spider.onDeath = (m) => this.handleMonsterDeath(m);
-      this.monsters.push(spider);
-    });
+  getNearbyChest(playerPos) {
+    if (!window.WorldMapConfig || !window.WorldMapConfig.TREASURE_CHESTS) return null;
+    for (let c of window.WorldMapConfig.TREASURE_CHESTS) {
+      if (this.openedChests.has(c.id)) continue;
+      const cy = window.WorldMapConfig.getHeightAt(c.x, c.z);
+      const dx = playerPos.x - c.x;
+      const dz = playerPos.z - c.z;
+      const dy = playerPos.y - cy;
+      if (dx * dx + dz * dz < 9.0 && Math.abs(dy) < 3.0) {
+        return c;
+      }
+    }
+    return null;
+  }
 
-    // Dungeon Goblin Guard inside the cave
-    const caveGoblin = new GoblinScoutMonster(this.scene, this.damageSystem, {
-      id: 'goblin_cave',
-      name: 'Cave Goblin Berserker',
-      level: 6,
-      maxHp: 175,
-      attackPower: 26,
-      spawnPos: new THREE.Vector3(6, 0.05, 128)
-    });
-    caveGoblin.id = 'goblin_cave';
-    caveGoblin.onDeath = (m) => this.handleMonsterDeath(m);
-    this.monsters.push(caveGoblin);
+  openChest(chestCfg) {
+    if (!chestCfg || this.openedChests.has(chestCfg.id)) return false;
+    this.openedChests.add(chestCfg.id);
 
-    // Level 8 Ancient Crystal Golem Final Dungeon Boss
-    const golemBoss = new AncientCrystalGolemBoss(this.scene, this.damageSystem, {
-      id: 'boss_golem',
-      spawnPos: new THREE.Vector3(0, 0.05, 142)
-    });
-    golemBoss.id = 'boss_golem';
-    golemBoss.onDeath = (m) => this.handleMonsterDeath(m);
-    this.monsters.push(golemBoss);
-    this.dungeonBoss = golemBoss;
+    this.gold += chestCfg.gold || 0;
+    this.potions = (this.potions || 0) + (chestCfg.potions || 0);
+
+    if (chestCfg.item && window.gameHUD && window.gameHUD.inventorySystem) {
+      window.gameHUD.inventorySystem.addItem({ ...chestCfg.item, count: 1 });
+    }
+
+    const chestObj = this.chestMeshes.get(chestCfg.id);
+    if (chestObj) {
+      const beacon = chestObj.getObjectByName('chest_beacon');
+      if (beacon) beacon.visible = false;
+      const lid = chestObj.getObjectByName('chest_lid');
+      if (lid) lid.rotation.x = -0.85;
+      chestObj.scale.multiplyScalar(1.05);
+    }
+
+    const pos = new THREE.Vector3(chestCfg.x, window.WorldMapConfig ? window.WorldMapConfig.getHeightAt(chestCfg.x, chestCfg.z) + 1.0 : 1.0, chestCfg.z);
+    if (this.damageSystem) {
+      this.damageSystem.spawnHitSparks(pos, 0xfbbf24);
+    }
+    if (window.soundFX) window.soundFX.playLevelUp();
+
+    if (window.gameHUD) {
+      const bonusTxt = chestCfg.item ? ` • +1 ${chestCfg.item.name}` : '';
+      window.gameHUD.triggerZoneBanner(`🧰 ${chestCfg.name.toUpperCase()}`, `+${chestCfg.gold} Gold • +${chestCfg.potions} Potions${bonusTxt}`);
+      window.gameHUD.updateStatusUI && window.gameHUD.updateStatusUI();
+    }
+    return true;
   }
 
   setSkillSystem(skillSystem) {

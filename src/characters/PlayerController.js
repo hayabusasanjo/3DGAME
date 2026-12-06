@@ -167,19 +167,18 @@ class PlayerController {
       { type: 'box', minX: 14.6, maxX: 16.8, minZ: 5.6, maxZ: 6.0 },    // Front North Wall (East panel)
       { type: 'box', minX: 11.8, maxX: 15.2, minZ: 9.0, maxZ: 9.6 },    // Store Counter inside
 
-      // 4. Waystone Obelisks (Relocated out of the road!)
-      { type: 'circle', x: 8.5, z: -1.0, radius: 1.4 },   // Plaza Garden Shrine Waystone
-      { type: 'circle', x: -36.0, z: 48.0, radius: 1.2 }, // Slime Mire Waystone
-      { type: 'circle', x: 36.0, z: 50.0, radius: 1.2 },  // Goblin Ridge Waystone
-      { type: 'circle', x: -6.5, z: 82.0, radius: 1.2 },  // Caverns Mountain Pass Waystone
+      // 4. Waystone Obelisks (Auto-populated from WorldMapConfig)
+      ...(window.WorldMapConfig ? window.WorldMapConfig.WAYSTONES.map(w => ({ type: 'circle', x: w.x, z: w.z, radius: 1.4 })) : [
+        { type: 'circle', x: 8.5, z: -1.0, radius: 1.4 }
+      ]),
 
       // 5. Market Stalls
       { type: 'box', minX: -9.2, maxX: -6.4, minZ: 2.1, maxZ: 3.5 },
       { type: 'box', minX: 6.4, maxX: 9.2, minZ: 2.1, maxZ: 3.5 },
 
       // 6. South Gate Pillars
-      { type: 'box', minX: -3.1, maxX: -1.7, minZ: 13.3, maxZ: 14.7 },
-      { type: 'box', minX: 1.7, maxX: 3.1, minZ: 13.3, maxZ: 14.7 },
+      { type: 'box', minX: -3.4, maxX: -1.8, minZ: 13.3, maxZ: 14.7 },
+      { type: 'box', minX: 1.8, maxX: 3.4, minZ: 13.3, maxZ: 14.7 },
 
       // 7. Town Trees
       { type: 'circle', x: -11, z: -12, radius: 0.75 },
@@ -187,39 +186,37 @@ class PlayerController {
       { type: 'circle', x: -15, z: 1.5, radius: 0.75 },
       { type: 'circle', x: 15, z: 1.5, radius: 0.75 },
 
-      // 8. Whispering Plains Trees
-      { type: 'circle', x: -14, z: 26, radius: 0.8 },
-      { type: 'circle', x: 15, z: 28, radius: 0.8 },
-      { type: 'circle', x: -22, z: 38, radius: 0.8 },
-      { type: 'circle', x: 24, z: 42, radius: 0.8 },
-      { type: 'circle', x: -18, z: 62, radius: 0.8 },
-      { type: 'circle', x: 22, z: 66, radius: 0.8 },
-      { type: 'circle', x: -8, z: 76, radius: 0.8 },
-      { type: 'circle', x: 12, z: 80, radius: 0.8 },
+      // 8. South Starter Meadows & Windmill Farm Landmarks
+      { type: 'circle', x: -24, z: 34, radius: 3.0 },               // Kenney Windmill base
+      { type: 'box', minX: -5.3, maxX: -3.7, minZ: 53.2, maxZ: 54.8 }, // Crossroads Ruins Left Pillar
+      { type: 'box', minX: 3.7, maxX: 5.3, minZ: 53.2, maxZ: 54.8 },   // Crossroads Ruins Right Pillar
+      { type: 'circle', x: 3.2, z: 56.4, radius: 1.3 },                // Fallen monolith
+      { type: 'circle', x: 2.2, z: 16.5, radius: 0.4 },                // Gate signpost
+      { type: 'circle', x: -2.5, z: 56.8, radius: 0.4 },               // Crossroads signpost
 
-      // 9. Ancient Stone Ruins in Plains Center
-      { type: 'box', minX: -5.3, maxX: -3.7, minZ: 47.2, maxZ: 48.8 }, // Left Pillar
-      { type: 'box', minX: 3.7, maxX: 5.3, minZ: 47.2, maxZ: 48.8 },  // Right Pillar
-      { type: 'circle', x: 3.2, z: 50.4, radius: 1.3 },               // Fallen monolith chunk
+      // 9. West Slime Mire & East Goblin Fortress Landmarks
+      { type: 'circle', x: -105, z: 68, radius: 2.2 },               // King Slime Mire shrine center
+      { type: 'circle', x: 105, z: 68, radius: 1.2 },                // Goblin Camp Central Fire Pit
+      { type: 'circle', x: 114, z: 61, radius: 2.0 },                // Goblin Citadel Watchtower
 
-      // 10. Open World Landmark Obstacles
-      { type: 'circle', x: 51.5, z: 53.5, radius: 1.8 },               // Goblin Camp Watchtower
-      { type: 'circle', x: 45.0, z: 58.0, radius: 1.1 },               // Goblin Camp Fire Pit
-      { type: 'circle', x: -45.0, z: 55.0, radius: 2.2 },              // Slime Mire Sunken Basin Center
+      // 10. Watermill & Caverns Citadel Entrance Pillars
+      { type: 'circle', x: 15, z: 89, radius: 2.6 },                 // Riverside Watermill
+      { type: 'box', minX: -7.5, maxX: -3.8, minZ: 166.5, maxZ: 171.5 }, // Citadel West Gatehouse Tower
+      { type: 'box', minX: 3.8, maxX: 7.5, minZ: 166.5, maxZ: 171.5 },   // Citadel East Gatehouse Tower
 
-      // 11. Wooden Trail Signposts
-      { type: 'circle', x: 2.2, z: 16.5, radius: 0.4 },
-      { type: 'circle', x: -2.5, z: 50.8, radius: 0.4 },
-
-      // 12. Mystic Crystal Caverns Obstacles (z = 88 to 148)
-      { type: 'circle', x: 0, z: 144, radius: 2.2 },                  // Grand Central Crystal Sanctum
-      { type: 'box', minX: -1.0, maxX: 1.0, minZ: 125.0, maxZ: 127.0 }, // Abandoned Minecart
-      { type: 'circle', x: -18, z: 116, radius: 1.4 },                // Bioluminescent Cyan Crystal Spire Left
-      { type: 'circle', x: 16, z: 122, radius: 1.4 }                  // Bioluminescent Purple Crystal Spire Right
+      // 11. Mystic Crystal Caverns Obstacles (z = 172 to 288)
+      { type: 'circle', x: 0, z: 268, radius: 1.8 },                 // Boss Sanctum Central Altar
+      { type: 'box', minX: -1.0, maxX: 1.0, minZ: 189.0, maxZ: 191.0 }, // Abandoned Minecart
+      { type: 'circle', x: -16, z: 210, radius: 1.3 },               // Cyan Crystal Spire Left
+      { type: 'circle', x: 16, z: 210, radius: 1.3 }                 // Purple Crystal Spire Right
     ];
   }
 
   getGroundHeight(x, z) {
+    // O(1) Analytic Ground Height Engine (Zero per-frame raycasting lag on Mobile & PC!)
+    if (window.WorldMapConfig && window.WorldMapConfig.getHeightAt) {
+      return window.WorldMapConfig.getHeightAt(x, z);
+    }
     if (!this.groundMeshes || this.groundMeshes.length === 0) {
       return 0.05;
     }
@@ -446,7 +443,7 @@ class PlayerController {
       (hud && (hud.isNearNpc || hud.isNearBoard || hud.isNearBlacksmith ||
                hud.isNearGuard || hud.isNearAlchemist || hud.isNearBarkeep ||
                hud.isNearVillagerArthur || hud.isNearVillagerAria || hud.isNearVillagerTom || hud.isNearWaystone ||
-               hud.nearbyChair || hud.nearbyBed));
+               hud.nearbyChair || hud.nearbyBed || hud.nearbyChest));
     if (canInteractWithTarget) {
       if (this.onInteract) this.onInteract();
     } else if (this.skillSystem) {
@@ -780,44 +777,58 @@ class PlayerController {
     // 4. Resolve Obstacle Collisions & Fence Jump Mechanics
     this.resolveCollisions(prevX, prevZ, groundY);
 
-    // 5. Impenetrable Mountain Face & Cavern Portal Boundary (z = 85.5 to 88.0)
-    // The ONLY path connecting Whispering Plains to Mystic Caverns is the Cave Mouth Archway (|x| <= 3.2).
-    // All other mountain regions across x = -70 to 70 are solid rock.
-    const isInsideDoorwayX = Math.abs(this.position.x) <= 3.2;
+    // 5. Expanded Open-World & Multi-Room Citadel Dungeon Bounds
+    const bounds = window.WorldMapConfig ? window.WorldMapConfig.WORLD_BOUNDS : {
+      openMinX: -165, openMaxX: 165, dungeonGateZ: 170, dungeonMinZ: 172, dungeonMaxZ: 288
+    };
+    const isInsideDoorwayX = Math.abs(this.position.x) <= 4.0;
 
-    if (prevZ < 85.5 && this.position.z >= 85.5) {
-      // Crossing from Whispering Plains towards Dungeon:
+    if (prevZ < bounds.dungeonGateZ && this.position.z >= bounds.dungeonGateZ) {
       if (!isInsideDoorwayX) {
-        this.position.z = 85.5; // Impenetrable mountain cliff wall
+        this.position.z = bounds.dungeonGateZ; // Solid Citadel Mountain Wall
       }
-    } else if (prevZ >= 88.0 && this.position.z < 88.0) {
-      // Crossing from inside Dungeon back towards Plains:
+    } else if (prevZ >= bounds.dungeonMinZ && this.position.z < bounds.dungeonMinZ) {
       if (!isInsideDoorwayX) {
-        this.position.z = 88.0; // Blocked by interior rock face
+        this.position.z = bounds.dungeonMinZ; // Interior Caverns Wall
       }
     }
 
-    if (this.position.z >= 88.0) {
-      // INSIDE MYSTIC CRYSTAL CAVERNS (DUNGEON LEVEL 5+)
-      // Cavern tunnel walls (|x| <= 16.5) and Boss Sanctum rear wall (z <= 147.0)
-      this.position.x = Math.max(-16.5, Math.min(16.5, this.position.x));
-      this.position.z = Math.min(147.0, this.position.z);
+    if (this.position.z >= bounds.dungeonMinZ) {
+      // INSIDE MYSTIC CRYSTAL CAVERNS (Multi-Room Subterranean Citadel)
+      if (this.position.z < 204) {
+        // Room 1: Citadel Vestibule
+        this.position.x = Math.max(-14.5, Math.min(14.5, this.position.x));
+      } else if (this.position.z <= 248) {
+        // Room 2: Twin Alcove Crystal Crossing (Wide chamber!)
+        this.position.x = Math.max(-25.5, Math.min(25.5, this.position.x));
+      } else {
+        // Room 3: Obsidian Boss Sanctum (Circular arena centered at 0, 268)
+        const dx = this.position.x;
+        const dz = this.position.z - 268;
+        const maxRad = 18.5;
+        if (dx * dx + dz * dz > maxRad * maxRad && this.position.z > 252) {
+          const ang = Math.atan2(dz, dx);
+          this.position.x = Math.cos(ang) * maxRad;
+          this.position.z = 268 + Math.sin(ang) * maxRad;
+        } else {
+          this.position.x = Math.max(-15.5, Math.min(15.5, this.position.x));
+        }
+      }
+      this.position.z = Math.min(bounds.dungeonMaxZ, this.position.z);
 
-      // Exiting cave: can ONLY exit through the archway doorway
-      if (this.position.z < 88.0 && !isInsideDoorwayX) {
-        this.position.z = 88.0;
+      if (this.position.z < bounds.dungeonMinZ && !isInsideDoorwayX) {
+        this.position.z = bounds.dungeonMinZ;
       }
     } else if (this.position.z > 14.5) {
-      // In Whispering Plains (Wide multi-directional open-world hunting field)
-      this.position.x = Math.max(-66.0, Math.min(66.0, this.position.x));
+      // In Expanded Open World Kingdom (South Meadows, West Mistwood, East Canyon, South Highlands)
+      this.position.x = Math.max(bounds.openMinX, Math.min(bounds.openMaxX, this.position.x));
 
-      // Blocked at mountain cliff face unless entering cave portal
-      if (this.position.z > 85.5 && !isInsideDoorwayX) {
-        this.position.z = 85.5;
+      if (this.position.z > bounds.dungeonGateZ && !isInsideDoorwayX) {
+        this.position.z = bounds.dungeonGateZ;
       }
 
-      // Prevent walking backwards through town walls unless aligned with gate archway
-      if (this.position.z < 14.8 && Math.abs(this.position.x) > 1.8) {
+      // Outer Capital City Curtain Wall protection (allows entry only through South Gate corridor |x| <= 1.9)
+      if (this.position.z < 14.8 && Math.abs(this.position.x) > 1.9 && Math.abs(this.position.x) <= 24.5) {
         this.position.z = 14.8;
       }
     } else if (this.position.z < -9.8 && Math.abs(this.position.x) < 6.8) {
@@ -826,7 +837,7 @@ class PlayerController {
       this.position.z = Math.max(-23.4, Math.min(-9.9, this.position.z));
     } else {
       // In Capital Town Plaza
-      const inGateCorridor = Math.abs(this.position.x) <= 1.8 && this.position.z >= 12.0;
+      const inGateCorridor = Math.abs(this.position.x) <= 1.9 && this.position.z >= 12.0;
       const inGuildCorridor = Math.abs(this.position.x) <= 1.6 && this.position.z <= -9.2;
 
       if (!inGateCorridor && !inGuildCorridor) {
@@ -908,7 +919,7 @@ class PlayerController {
 
     // 8. Smart Dynamic Heroic Camera Follow (Intelligent Indoor Anti-Clipping Bounds)
     const indoor = this.getCurrentIndoorBuilding();
-    const isInsideDungeon = this.position.z >= 88.0;
+    const isInsideDungeon = this.position.z >= 172.0;
 
     let targetCamDist = this.cameraDistance;
     let targetPitch = this.cameraPitch;
@@ -917,8 +928,8 @@ class PlayerController {
       targetCamDist = Math.min(indoor.maxCamDist, this.cameraDistance);
       targetPitch = Math.max(indoor.minPitch, Math.min(indoor.maxPitch, this.cameraPitch));
     } else if (isInsideDungeon) {
-      targetCamDist = Math.min(3.6, this.cameraDistance);
-      targetPitch = Math.max(0.12, Math.min(0.42, this.cameraPitch));
+      targetCamDist = Math.min(3.8, this.cameraDistance);
+      targetPitch = Math.max(0.14, Math.min(0.42, this.cameraPitch));
     }
 
     const targetY = this.position.y + 1.25;
@@ -938,9 +949,11 @@ class PlayerController {
       this.camera.position.z = Math.max(indoor.minZ + pad, Math.min(indoor.maxZ - pad, this.camera.position.z));
       this.camera.position.y = Math.min(this.camera.position.y, indoor.ceilY - 0.25);
     } else if (isInsideDungeon) {
-      // Cavern tunnel boundary clamp
-      cx = Math.max(-15.8, Math.min(15.8, cx));
-      cz = Math.max(88.2, Math.min(146.5, cz));
+      // Multi-room Cavern wall & ceiling clamp so camera never clips out of dungeon geometry
+      const caveMaxX = (this.position.z >= 204 && this.position.z <= 248) ? 24.5 : (this.position.z > 248 ? 17.5 : 13.8);
+      cx = Math.max(-caveMaxX, Math.min(caveMaxX, cx));
+      cz = Math.max(172.4, Math.min(286.5, cz));
+      cy = Math.min(cy, 5.4);
     } else {
       // When outside in town or plains: check exterior wall collision so camera never penetrates building walls!
       const safeExterior = this.checkCameraWallCollision(this.position.x, this.position.z, cx, cz);

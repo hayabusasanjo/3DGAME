@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
+const WorldMapConfig = require('./src/world/WorldMapConfig.js');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = __dirname;
@@ -93,22 +94,16 @@ const wss = new WebSocketServer({ server });
 let nextId = 1001;
 const activePlayers = new Map(); // ws -> playerData
 
-// 3. Shared Monster & Boss World State (Synchronized Cooperative Multiplayer)
-const globalMonsters = {
-  'slime_azure_0': { maxHp: 45, hp: 45, isDead: false, isBoss: false },
-  'slime_azure_1': { maxHp: 45, hp: 45, isDead: false, isBoss: false },
-  'rabbit_0': { maxHp: 65, hp: 65, isDead: false, isBoss: false },
-  'rabbit_1': { maxHp: 65, hp: 65, isDead: false, isBoss: false },
-  'slime_emerald_0': { maxHp: 65, hp: 65, isDead: false, isBoss: false },
-  'slime_emerald_1': { maxHp: 65, hp: 65, isDead: false, isBoss: false },
-  'boss_king_slime': { maxHp: 420, hp: 420, isDead: false, isBoss: true },
-  'goblin_0': { maxHp: 120, hp: 120, isDead: false, isBoss: false },
-  'goblin_1': { maxHp: 120, hp: 120, isDead: false, isBoss: false },
-  'spider_0': { maxHp: 140, hp: 140, isDead: false, isBoss: false },
-  'spider_1': { maxHp: 140, hp: 140, isDead: false, isBoss: false },
-  'goblin_cave': { maxHp: 175, hp: 175, isDead: false, isBoss: false },
-  'boss_golem': { maxHp: 1400, hp: 1400, isDead: false, isBoss: true }
-};
+// 3. Shared Monster & Boss World State (Synced directly from WorldMapConfig!)
+const globalMonsters = {};
+(WorldMapConfig.MONSTER_SPAWNS || []).forEach(spawn => {
+  globalMonsters[spawn.id] = {
+    maxHp: spawn.maxHp,
+    hp: spawn.maxHp,
+    isDead: false,
+    isBoss: !!spawn.isBoss
+  };
+});
 
 function broadcast(msg, excludeWs = null) {
   const str = typeof msg === 'string' ? msg : JSON.stringify(msg);

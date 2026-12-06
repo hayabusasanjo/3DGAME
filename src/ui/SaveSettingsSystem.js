@@ -106,9 +106,11 @@ class SaveSettingsSystem {
         }
       }
 
-      // Restore Quests & Rank
+      // Restore Quests & Rank (Preserve newly added quests from updates!)
       if (this.questSystem && data.quest) {
-        if (data.quest.quests) this.questSystem.quests = data.quest.quests;
+        if (data.quest.quests) {
+          this.questSystem.quests = { ...this.questSystem.quests, ...data.quest.quests };
+        }
         if (data.quest.activeQuestId && this.questSystem.quests[data.quest.activeQuestId]) {
           this.questSystem.activeQuest = this.questSystem.quests[data.quest.activeQuestId];
         }

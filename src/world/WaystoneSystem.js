@@ -7,32 +7,21 @@ class WaystoneSystem {
     this.scene = scene;
     this.playerController = playerController;
 
-    this.waystones = [
-      {
-        id: 'plaza',
-        name: '🏰 Capital Town Plaza',
-        sub: 'Paved Garden Shrine Alcove (Safe Zone)',
-        pos: new THREE.Vector3(8.5, 0.05, -1.0)
-      },
-      {
-        id: 'mire',
-        name: '🐸 Slime Mire Hollow',
-        sub: 'Sunken Ruins & King Slime Arena',
-        pos: new THREE.Vector3(-36.0, 0.05, 48.0)
-      },
-      {
-        id: 'ridge',
-        name: '⛺ Goblin Ridge Outpost',
-        sub: 'Warband Camp & Watchtower',
-        pos: new THREE.Vector3(36.0, 0.05, 50.0)
-      },
-      {
-        id: 'caverns',
-        name: '🕳️ Mystic Caverns Pass',
-        sub: 'Mountain Crags & Dungeon Mouth',
-        pos: new THREE.Vector3(-6.5, 0.05, 82.0)
-      }
-    ];
+    this.waystones = (window.WorldMapConfig && window.WorldMapConfig.WAYSTONES)
+      ? window.WorldMapConfig.WAYSTONES.map(w => ({
+          id: w.id,
+          name: w.name,
+          sub: w.sub,
+          pos: new THREE.Vector3(w.x, w.y, w.z)
+        }))
+      : [
+          {
+            id: 'plaza',
+            name: '🏰 Capital Town Plaza',
+            sub: 'Paved Garden Shrine Alcove (Safe Zone)',
+            pos: new THREE.Vector3(8.5, 0.08, -1.0)
+          }
+        ];
 
     this.activeWaystone = null;
     this.initMaterials();

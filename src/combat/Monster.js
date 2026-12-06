@@ -157,7 +157,7 @@ class Monster {
       const kbDir = this.position.clone().sub(attackerPos).normalize();
       kbDir.y = 0;
       this.position.addScaledVector(kbDir, isCrit ? 1.4 : 0.8);
-      this.position.z = Math.max(15.0, this.position.z); // Cannot be knocked back into Plaza Safezone!
+      this.enforceSafeZoneBarrier(); // Cannot be knocked back into Town Safezone!
       this.group.position.copy(this.position);
     }
 
@@ -211,9 +211,22 @@ class Monster {
     // Overridden by child classes for mesh color flash
   }
 
+  isPosInSafeZone(x, z) {
+    if (window.WorldMapConfig && window.WorldMapConfig.isSafeZone) {
+      return window.WorldMapConfig.isSafeZone(x, z);
+    }
+    return z <= 15.0 && Math.abs(x) <= 24.0;
+  }
+
+  enforceSafeZoneBarrier() {
+    if (this.isPosInSafeZone(this.position.x, this.position.z)) {
+      this.position.z = 15.2;
+    }
+  }
+
   syncRemoteState(x, y, z, rotY, state) {
     if (!this.remoteSyncPos) this.remoteSyncPos = new THREE.Vector3();
-    const clampedZ = Math.max(15.0, z); // Plaza Safezone Barrier Protection
+    const clampedZ = this.isPosInSafeZone(x, z) ? 15.2 : z;
     this.remoteSyncPos.set(x, y, clampedZ);
     this.remoteSyncRotY = rotY;
     this.remoteSyncState = state;
@@ -259,10 +272,10 @@ class SlimeMonster extends Monster {
   constructor(scene, damageSystem, config = {}) {
     const isEmerald = config.type === 'emerald';
     super(scene, damageSystem, {
-      name: isEmerald ? 'Emerald Slime' : 'Azure Slime',
-      level: isEmerald ? 2 : 1,
-      maxHp: isEmerald ? 65 : 45,
-      attackPower: isEmerald ? 12 : 7,
+      name: config.name || (isEmerald ? 'Emerald Slime' : 'Azure Slime'),
+      level: config.level || (isEmerald ? 2 : 1),
+      maxHp: config.maxHp || (isEmerald ? 65 : 45),
+      attackPower: config.attackPower || (isEmerald ? 12 : 7),
       speed: isEmerald ? 3.4 : 2.8,
       expReward: isEmerald ? 50 : 35,
       goldReward: isEmerald ? 8 : 5,
@@ -363,8 +376,8 @@ class SlimeMonster extends Monster {
     const distToPlayer = targetPlayer.dist;
     const distToSpawn = this.position.distanceTo(this.spawnPos);
 
-    // Safezone Protection: Plaza & Town are sacred safe sanctuaries (z <= 15.0)
-    const isTargetInSafeZone = targetPlayer.pos.z <= 15.0;
+    // Safezone Protection: Town Safe Sanctuary
+    const isTargetInSafeZone = this.isPosInSafeZone(targetPlayer.pos.x, targetPlayer.pos.z);
 
     // Balanced chase leash: disengage if lured excessively far (> 60m) or target entered plaza safezone!
     if (distToSpawn > 60.0 || isTargetInSafeZone) {
@@ -451,7 +464,7 @@ class SlimeMonster extends Monster {
         // Realistic hop propulsion: only thrusts forward while spring-jumping in the air!
         if (isAirborne) {
           this.position.addScaledVector(dir, currentSpeed * 1.85 * delta);
-          this.position.z = Math.max(15.0, this.position.z); // Plaza Safezone Barrier!
+          this.enforceSafeZoneBarrier();
         }
       }
     }
@@ -479,10 +492,10 @@ class SlimeMonster extends Monster {
 class HornedRabbitMonster extends Monster {
   constructor(scene, damageSystem, config = {}) {
     super(scene, damageSystem, {
-      name: 'Horned Rabbit',
-      level: 3,
-      maxHp: 85,
-      attackPower: 15,
+      name: config.name || 'Horned Rabbit',
+      level: config.level || 3,
+      maxHp: config.maxHp || 85,
+      attackPower: config.attackPower || 15,
       speed: 4.8,
       expReward: 75,
       goldReward: 14,
@@ -588,8 +601,8 @@ class HornedRabbitMonster extends Monster {
     const distToPlayer = targetPlayer.dist;
     const distToSpawn = this.position.distanceTo(this.spawnPos);
 
-    // Safezone Protection: Plaza & Town are sacred safe sanctuaries (z <= 15.0)
-    const isTargetInSafeZone = targetPlayer.pos.z <= 15.0;
+    // Safezone Protection: Plaza & Town are sacred safe sanctuaries
+    const isTargetInSafeZone = this.isPosInSafeZone(targetPlayer.pos.x, targetPlayer.pos.z);
 
     // Balanced chase leash: disengage if lured too far (> 60m) or target entered safezone!
     if (distToSpawn > 60.0 || isTargetInSafeZone) {
@@ -671,7 +684,7 @@ class HornedRabbitMonster extends Monster {
         // Realistic rabbit bound: only thrusts forward while airborne in the leap!
         if (isAirborne) {
           this.position.addScaledVector(dir, currentSpeed * 1.75 * delta);
-          this.position.z = Math.max(15.0, this.position.z); // Plaza Safezone Barrier!
+          this.enforceSafeZoneBarrier();
         }
       }
     }
@@ -701,10 +714,10 @@ window.HornedRabbitMonster = HornedRabbitMonster;
 class KingSlimeBoss extends Monster {
   constructor(scene, damageSystem, config = {}) {
     super(scene, damageSystem, {
-      name: 'King Slime',
-      level: 5,
-      maxHp: 420,
-      attackPower: 22,
+      name: config.name || 'King Slime',
+      level: config.level || 5,
+      maxHp: config.maxHp || 420,
+      attackPower: config.attackPower || 22,
       speed: 3.2,
       expReward: 250,
       goldReward: 150,
@@ -851,8 +864,8 @@ class KingSlimeBoss extends Monster {
     const distToPlayer = targetPlayer.dist;
     const distToSpawn = this.position.distanceTo(this.spawnPos);
 
-    // Safezone Protection: Plaza & Town are sacred safe sanctuaries (z <= 16.5)
-    const isTargetInSafeZone = targetPlayer.pos.z <= 16.5;
+    // Safezone Protection: Plaza & Town Sanctuary + Mire Leash
+    const isTargetInSafeZone = this.isPosInSafeZone(targetPlayer.pos.x, targetPlayer.pos.z);
 
     // Check Aggro & Leash Radius (Arena Bounds)
     if (distToSpawn > 60.0 || isTargetInSafeZone) {
@@ -973,7 +986,7 @@ class KingSlimeBoss extends Monster {
       if (dir.lengthSq() > 0.5) {
         dir.normalize();
         this.position.addScaledVector(dir, currentSpeed * delta);
-        this.position.z = Math.max(16.5, this.position.z); // Plaza Safezone Barrier!
+        this.enforceSafeZoneBarrier();
         this.group.rotation.y = Math.atan2(dir.x, dir.z);
       }
     }
@@ -1056,15 +1069,15 @@ window.KingSlimeBoss = KingSlimeBoss;
 class CrystalSpiderMonster extends Monster {
   constructor(scene, damageSystem, config = {}) {
     super(scene, damageSystem, {
-      name: 'Crystal Spider',
-      level: 4,
-      maxHp: 110,
-      attackPower: 18,
+      name: config.name || 'Crystal Spider',
+      level: config.level || 4,
+      maxHp: config.maxHp || 110,
+      attackPower: config.attackPower || 18,
       speed: 4.5,
       expReward: 110,
       goldReward: 25,
       lootItem: { name: 'Crystal Silk', icon: '🕸️' },
-      spawnPos: config.spawnPos || new THREE.Vector3(-8, 0.05, 105)
+      spawnPos: config.spawnPos || new THREE.Vector3(-8, 0.05, 210)
     });
 
     this.walkPhase = Math.random() * Math.PI * 2;
@@ -1170,8 +1183,8 @@ class CrystalSpiderMonster extends Monster {
     const distToPlayer = targetPlayer.dist;
     const distToSpawn = this.position.distanceTo(this.spawnPos);
 
-    // Safezone Protection: Plaza & Town are sacred safe sanctuaries (z <= 15.0)
-    const isTargetInSafeZone = targetPlayer.pos.z <= 15.0;
+    // Safezone Protection: Plaza & Town are sacred safe sanctuaries
+    const isTargetInSafeZone = this.isPosInSafeZone(targetPlayer.pos.x, targetPlayer.pos.z);
 
     if (distToSpawn > 55.0 || isTargetInSafeZone) {
       if (this.state === 'AGGRO') {
@@ -1250,7 +1263,7 @@ class CrystalSpiderMonster extends Monster {
       if (dir.lengthSq() > 0.3) {
         dir.normalize();
         this.position.addScaledVector(dir, currentSpeed * delta);
-        this.position.z = Math.max(15.0, this.position.z); // Plaza Safezone Barrier!
+        this.enforceSafeZoneBarrier();
         this.group.rotation.y = Math.atan2(dir.x, dir.z);
       }
     }
@@ -1560,8 +1573,8 @@ class GoblinScoutMonster extends Monster {
     const distToPlayer = targetPlayer.dist;
     const distToSpawn = this.position.distanceTo(this.spawnPos);
 
-    // Safezone Protection: Plaza & Town are sacred safe sanctuaries (z <= 15.0)
-    const isTargetInSafeZone = targetPlayer.pos.z <= 15.0;
+    // Safezone Protection: Plaza & Town are sacred safe sanctuaries
+    const isTargetInSafeZone = this.isPosInSafeZone(targetPlayer.pos.x, targetPlayer.pos.z);
 
     if (distToSpawn > 55.0 || isTargetInSafeZone) {
       if (this.state === 'AGGRO') {
@@ -1652,7 +1665,7 @@ class GoblinScoutMonster extends Monster {
       if (dir.lengthSq() > 0.3) {
         dir.normalize();
         this.position.addScaledVector(dir, currentSpeed * delta);
-        this.position.z = Math.max(15.0, this.position.z); // Plaza Safezone Barrier!
+        this.enforceSafeZoneBarrier();
         this.group.rotation.y = Math.atan2(dir.x, dir.z);
       }
     }
@@ -1664,19 +1677,52 @@ class GoblinScoutMonster extends Monster {
   }
 }
 
+// 5B. Goblin Warchief Mini-Boss (Crimson Canyon Fortress Commander)
+class GoblinWarchiefBoss extends GoblinScoutMonster {
+  constructor(scene, damageSystem, config = {}) {
+    super(scene, damageSystem, {
+      name: config.name || '👑 Goblin Warchief',
+      level: config.level || 6,
+      maxHp: config.maxHp || 480,
+      attackPower: config.attackPower || 28,
+      spawnPos: config.spawnPos || new THREE.Vector3(112, 0.05, 68)
+    });
+    this.isBoss = true;
+    this.expReward = 260;
+    this.goldReward = 110;
+    this.lootItem = { name: 'Warchief Warhorn', icon: '📯' };
+    this.aggroRadius = 15.0;
+    this.meshGroup.scale.set(1.55, 1.55, 1.55);
+    this.uiGroup.position.y = 3.2;
+
+    const helmMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
+    const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.14, 8), helmMat);
+    crownBand.position.set(0, 0.24, 0);
+    if (this.headGroup) {
+      this.headGroup.add(crownBand);
+      for (let side of [-1, 1]) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.38, 6), this.boneMat);
+        horn.position.set(side * 0.34, 0.36, 0.06);
+        horn.rotation.z = -side * 0.65;
+        this.headGroup.add(horn);
+      }
+    }
+  }
+}
+
 // 6. Ancient Crystal Golem - Level 8 Final Dungeon Boss of Mystic Caverns (Phase 5)
 class AncientCrystalGolemBoss extends Monster {
   constructor(scene, damageSystem, config = {}) {
     super(scene, damageSystem, {
-      name: '👑 ANCIENT CRYSTAL GOLEM',
-      level: 8,
-      maxHp: 380,
-      attackPower: 18,
+      name: config.name || '👑 ANCIENT CRYSTAL GOLEM',
+      level: config.level || 8,
+      maxHp: config.maxHp || 1400,
+      attackPower: config.attackPower || 22,
       speed: 3.6,
       expReward: 280,
       goldReward: 75,
       lootItem: { name: 'Core of the Crystal Golem', icon: '💎' },
-      spawnPos: config.spawnPos || new THREE.Vector3(0, 0.05, 142)
+      spawnPos: config.spawnPos || new THREE.Vector3(0, 0.05, 268)
     });
 
     this.isBoss = true;
@@ -1814,7 +1860,7 @@ class AncientCrystalGolemBoss extends Monster {
     if (remoteTarget) {
       moveTarget = remoteTarget;
       this.state = 'AGGRO';
-    } else if (distToSpawn > 32.0 || targetPlayer.pos.z < 88.0) {
+    } else if (distToSpawn > 32.0 || targetPlayer.pos.z < 242.0) {
       this.state = 'RETURNING';
     } else if (distToPlayer < 24.0) {
       this.state = 'AGGRO';
@@ -1842,7 +1888,7 @@ class AncientCrystalGolemBoss extends Monster {
       if (dir.lengthSq() > 0.1) {
         dir.normalize();
         this.position.addScaledVector(dir, this.speed * delta);
-        this.position.z = Math.max(88.0, this.position.z); // Mystic Caverns Arena Barrier!
+        this.position.z = Math.max(246.0, this.position.z); // Obsidian Boss Sanctum Arena Barrier!
         this.group.rotation.y = Math.atan2(dir.x, dir.z);
       }
 
@@ -1915,5 +1961,6 @@ class AncientCrystalGolemBoss extends Monster {
 
 window.CrystalSpiderMonster = CrystalSpiderMonster;
 window.GoblinScoutMonster = GoblinScoutMonster;
+window.GoblinWarchiefBoss = GoblinWarchiefBoss;
 window.AncientCrystalGolemBoss = AncientCrystalGolemBoss;
 

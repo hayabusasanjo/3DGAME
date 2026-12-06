@@ -7,10 +7,10 @@ class Stage {
     this.scene = new THREE.Scene();
 
     // Soft atmospheric anime haze
-    this.scene.fog = new THREE.FogExp2(0x93c5fd, 0.0035);
+    this.scene.fog = new THREE.FogExp2(0x93c5fd, 0.0020);
 
     // Camera
-    this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 500);
+    this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 650);
     this.camera.position.set(0, 1.7, 4.0);
 
     // Auto-detect mobile device for optimized lightweight performance
@@ -76,8 +76,8 @@ class Stage {
   }
 
   setupSkyDome() {
-    // Rich Cerulean Anime Sky Dome (No runaway HDR blowout)
-    const skyGeo = new THREE.SphereGeometry(300, 32, 24);
+    // Rich Cerulean Anime Sky Dome (Enlarged for 340m Kingdom)
+    const skyGeo = new THREE.SphereGeometry(420, 32, 24);
     const skyMat = new THREE.ShaderMaterial({
       uniforms: {
         topColor: { value: new THREE.Color(0x1e3a8a) },     // Deep vibrant anime sky

@@ -22,10 +22,14 @@ class StarterTown {
   }
 
   initMaterials() {
+    const cobbleTex = window.worldAssets ? window.worldAssets.getTiledTexture('cobble', 8, 8) : null;
+    const grassTex = window.worldAssets ? window.worldAssets.getTiledTexture('grass', 14, 14) : null;
+
     // Stylized PBR Anime Palette
     this.cobbleMat = new THREE.MeshStandardMaterial({
-      color: 0x5a6578,
-      roughness: 0.8,
+      color: 0x6b778c,
+      map: cobbleTex,
+      roughness: 0.78,
       metalness: 0.05
     });
 
@@ -37,6 +41,7 @@ class StarterTown {
 
     this.grassMat = new THREE.MeshStandardMaterial({
       color: 0x22c55e,
+      map: grassTex,
       roughness: 0.9,
       flatShading: true
     });
